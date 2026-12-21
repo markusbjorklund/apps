@@ -1,0 +1,740 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+    <meta name="theme-color" content="#121212">
+    <title>Lön & Ledigt</title>
+
+    <link rel="apple-touch-icon" href="apple-touch-icon.png">
+
+    <style>
+        :root {
+            color-scheme: dark;
+            --bg: #121212;
+            --card: #1e1e1e;
+            --card-press: #2a2a2a;
+            --primary: #4da3ff;
+            --accent: #ff4d6d;
+            --eve: #ffb84d;
+            --text: #ffffff;
+            --text-secondary: #b2bec3;
+            --section-line: #333;
+            --shadow: 0 8px 24px rgba(0,0,0,0.3);
+            --nav-bg: rgba(18, 18, 18, 0.92);
+            --overlay: rgba(0,0,0,0.6);
+            --switch-off: #3a3a3c;
+        }
+
+        :root[data-theme="light"] {
+            color-scheme: light;
+            --bg: #f2f2f7;
+            --card: #ffffff;
+            --card-press: #e5e5ea;
+            --primary: #0a7aff;
+            --accent: #e0294a;
+            --eve: #e8931a;
+            --text: #111111;
+            --text-secondary: #5f6b73;
+            --section-line: #d8d8de;
+            --shadow: 0 6px 18px rgba(0,0,0,0.08);
+            --nav-bg: rgba(242, 242, 247, 0.92);
+            --overlay: rgba(0,0,0,0.35);
+            --switch-off: #d1d1d6;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            padding: 20px 20px 120px;
+        }
+
+        body.no-scroll { overflow: hidden; }
+
+        .container { width: 100%; max-width: 450px; }
+
+        header {
+            position: relative;
+            margin-bottom: 30px;
+            text-align: center;
+        }
+
+        h1 { font-size: 2rem; margin: 0; text-transform: capitalize; letter-spacing: -0.5px; }
+        .date-subtitle { color: var(--text-secondary); font-weight: 500; margin-top: 5px; font-size: 1.1rem; }
+        .week-line { color: var(--text-secondary); opacity: 0.8; margin-top: 2px; font-size: 0.95rem; }
+
+        /* Kugghjul uppe till höger, scrollar med sidan */
+        .settings-btn {
+            position: absolute;
+            top: -6px;
+            right: -10px;
+            width: 44px;
+            height: 44px;
+            border: none;
+            border-radius: 50%;
+            background: transparent;
+            font-size: 1.4rem;
+            opacity: 0.65;
+            cursor: pointer;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .settings-btn:active { background: var(--card-press); opacity: 1; }
+
+        .section-title {
+            font-size: 0.8rem;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            color: var(--text-secondary);
+            margin: 35px 0 12px 5px;
+            border-bottom: 1px solid var(--section-line);
+            padding-bottom: 8px;
+        }
+
+        .card {
+            background: var(--card);
+            border-radius: 24px;
+            padding: 22px;
+            margin-bottom: 16px;
+            display: flex;
+            align-items: center;
+            box-shadow: var(--shadow);
+            border-left: 8px solid var(--primary);
+        }
+
+        .holiday-card { border-left-color: var(--accent); }
+        .eve-card { border-left-color: var(--eve); }
+        .past { opacity: 0.45; }
+        .icon-box { font-size: 2.4rem; margin-right: 20px; min-width: 55px; text-align: center; }
+        .days-count { font-size: 2.6rem; font-weight: 900; line-height: 1; display: block; }
+        .label-text { font-size: 1rem; color: var(--text-secondary); margin-top: 6px; display: block; }
+        .date-line { font-size: 0.85rem; color: var(--text-secondary); opacity: 0.7; margin-top: 2px; display: block; }
+        .empty { text-align: center; color: var(--text-secondary); padding: 30px 0; }
+        .legend { font-size: 0.8rem; color: var(--text-secondary); margin: 4px 5px 0; }
+        .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin: 0 4px 0 8px; }
+
+        /* Navigation längst ned */
+        nav {
+            position: fixed;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            display: flex;
+            justify-content: center;
+            background: var(--nav-bg);
+            -webkit-backdrop-filter: blur(12px);
+            backdrop-filter: blur(12px);
+            border-top: 1px solid var(--section-line);
+            padding: 10px 20px calc(10px + env(safe-area-inset-bottom, 0px));
+            z-index: 10;
+        }
+
+        .nav-inner {
+            width: 100%;
+            max-width: 450px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .nav-btn {
+            width: 56px;
+            height: 48px;
+            flex-shrink: 0;
+            border: none;
+            border-radius: 16px;
+            background: var(--card);
+            color: var(--text);
+            font-size: 1.6rem;
+            cursor: pointer;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .nav-btn:active { background: var(--card-press); }
+
+        .nav-label {
+            flex: 1;
+            min-width: 0;
+            height: 48px;
+            border: none;
+            border-radius: 16px;
+            background: transparent;
+            color: var(--text);
+            font-size: 1.1rem;
+            font-weight: 600;
+            text-transform: capitalize;
+            cursor: pointer;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .nav-label small {
+            display: block;
+            font-size: 0.7rem;
+            font-weight: 500;
+            color: var(--primary);
+            text-transform: none;
+            height: 0.9rem;
+        }
+
+        /* Inställningspanel */
+        .overlay {
+            position: fixed;
+            inset: 0;
+            background: var(--overlay);
+            display: none;
+            align-items: flex-end;
+            justify-content: center;
+            z-index: 20;
+        }
+
+        .overlay.open { display: flex; }
+
+        .sheet {
+            width: 100%;
+            max-width: 450px;
+            max-height: 88vh;
+            overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
+            background: var(--bg);
+            border-radius: 24px 24px 0 0;
+            padding: 20px 20px calc(24px + env(safe-area-inset-bottom, 0px));
+        }
+
+        .sheet-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 4px;
+        }
+
+        .sheet-head h2 { margin: 0; font-size: 1.4rem; }
+
+        .done-btn {
+            border: none;
+            background: transparent;
+            color: var(--primary);
+            font-size: 1.05rem;
+            font-weight: 600;
+            padding: 8px 4px;
+            cursor: pointer;
+        }
+
+        .group { background: var(--card); border-radius: 18px; overflow: hidden; box-shadow: var(--shadow); }
+
+        .row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 14px 16px;
+            min-height: 54px;
+            border-top: 1px solid var(--section-line);
+        }
+
+        .row:first-child { border-top: none; }
+        .row.disabled { opacity: 0.4; pointer-events: none; }
+        .row-label { font-size: 1rem; }
+
+        select {
+            font: inherit;
+            font-size: 1rem;
+            color: var(--text);
+            background: var(--bg);
+            border: 1px solid var(--section-line);
+            border-radius: 10px;
+            padding: 8px 10px;
+            max-width: 190px;
+        }
+
+        /* Switch */
+        .switch { position: relative; width: 52px; height: 32px; flex-shrink: 0; }
+        .switch input { opacity: 0; width: 100%; height: 100%; margin: 0; position: absolute; inset: 0; z-index: 1; cursor: pointer; }
+        .slider {
+            position: absolute;
+            inset: 0;
+            background: var(--switch-off);
+            border-radius: 32px;
+            transition: background 0.2s;
+        }
+        .slider::before {
+            content: "";
+            position: absolute;
+            width: 26px;
+            height: 26px;
+            left: 3px;
+            top: 3px;
+            background: #fff;
+            border-radius: 50%;
+            transition: transform 0.2s;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.3);
+        }
+        .switch input:checked + .slider { background: var(--primary); }
+        .switch input:checked + .slider::before { transform: translateX(20px); }
+
+        /* Segmenterat val för tema */
+        .segmented { display: flex; background: var(--bg); border-radius: 10px; padding: 3px; gap: 2px; }
+        .segmented button {
+            border: none;
+            background: transparent;
+            color: var(--text-secondary);
+            font: inherit;
+            font-size: 0.9rem;
+            padding: 7px 11px;
+            border-radius: 8px;
+            cursor: pointer;
+        }
+        .segmented button.active { background: var(--primary); color: #fff; font-weight: 600; }
+
+        @media (max-width: 400px) {
+            .days-count { font-size: 2.2rem; }
+            .icon-box { font-size: 2rem; margin-right: 15px; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <button class="settings-btn" id="open-settings" aria-label="Inställningar">⚙️</button>
+        <h1 id="today-name">--</h1>
+        <div id="today-full" class="date-subtitle">--</div>
+        <div id="week-line" class="week-line"></div>
+    </header>
+
+    <div id="pay-section">
+        <div class="section-title">Ekonomi</div>
+        <div id="pay-container"></div>
+    </div>
+
+    <div class="section-title" id="holiday-header">Lediga dagar</div>
+    <div id="holidays-container"></div>
+    <div class="legend">
+        <span class="dot" style="background:var(--accent); margin-left:0"></span>Helgdag
+        <span class="dot" style="background:var(--eve)"></span>Ledig dag
+    </div>
+</div>
+
+<nav>
+    <div class="nav-inner">
+        <button class="nav-btn" id="prev" aria-label="Föregående månad">‹</button>
+        <button class="nav-label" id="month-label" aria-label="Tillbaka till idag"></button>
+        <button class="nav-btn" id="next" aria-label="Nästa månad">›</button>
+    </div>
+</nav>
+
+<div class="overlay" id="overlay">
+    <div class="sheet" role="dialog" aria-label="Inställningar">
+        <div class="sheet-head">
+            <h2>Inställningar</h2>
+            <button class="done-btn" id="close-settings">Klar</button>
+        </div>
+
+        <div class="section-title">Ekonomi</div>
+        <div class="group">
+            <div class="row">
+                <span class="row-label">Visa lönekortet</span>
+                <label class="switch"><input type="checkbox" id="set-showPay"><span class="slider"></span></label>
+            </div>
+            <div class="row" id="row-payDay">
+                <span class="row-label">Löningsdag</span>
+                <select id="set-payDay"></select>
+            </div>
+            <div class="row" id="row-weekendRule">
+                <span class="row-label">Om den infaller på helg eller helgdag</span>
+                <select id="set-weekendRule">
+                    <option value="none">Ingen justering</option>
+                    <option value="before">Vardagen före</option>
+                    <option value="after">Vardagen efter</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="section-title">Lediga dagar</div>
+        <div class="group">
+            <div class="row">
+                <span class="row-label">Nyårsafton</span>
+                <label class="switch"><input type="checkbox" id="set-newYearsEve"><span class="slider"></span></label>
+            </div>
+            <div class="row">
+                <span class="row-label">Påskafton</span>
+                <label class="switch"><input type="checkbox" id="set-easterEve"><span class="slider"></span></label>
+            </div>
+        </div>
+
+        <div class="section-title">Utseende</div>
+        <div class="group">
+            <div class="row">
+                <span class="row-label">Visa veckonummer</span>
+                <label class="switch"><input type="checkbox" id="set-showWeek"><span class="slider"></span></label>
+            </div>
+            <div class="row">
+                <span class="row-label">Tema</span>
+                <div class="segmented" id="set-theme">
+                    <button data-theme-val="system">System</button>
+                    <button data-theme-val="dark">Mörkt</button>
+                    <button data-theme-val="light">Ljust</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const months = ["januari", "februari", "mars", "april", "maj", "juni", "juli", "augusti", "september", "oktober", "november", "december"];
+    const weekdays = ["söndag", "måndag", "tisdag", "onsdag", "torsdag", "fredag", "lördag"];
+    const DAY = 1000 * 60 * 60 * 24;
+
+    const now = new Date();
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+
+    // Månaden som visas just nu
+    let viewYear = today.getFullYear();
+    let viewMonth = today.getMonth();
+
+    // ---------- Inställningar ----------
+    const STORAGE_KEY = 'lediga-dagar-settings';
+    const DEFAULTS = {
+        showPay: true,
+        payDay: 4,
+        weekendRule: 'before',   // none | before | after
+        newYearsEve: false,
+        easterEve: false,
+        showWeek: true,
+        theme: 'system'          // system | dark | light
+    };
+
+    function loadSettings() {
+        try {
+            const raw = localStorage.getItem(STORAGE_KEY);
+            return Object.assign({}, DEFAULTS, raw ? JSON.parse(raw) : {});
+        } catch (e) {
+            return Object.assign({}, DEFAULTS);
+        }
+    }
+
+    function saveSettings() {
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(settings)); } catch (e) {}
+    }
+
+    const settings = loadSettings();
+
+    // ---------- Tema ----------
+    const darkQuery = window.matchMedia('(prefers-color-scheme: dark)');
+
+    function applyTheme() {
+        const dark = settings.theme === 'dark' || (settings.theme === 'system' && darkQuery.matches);
+        document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+        document.querySelector('meta[name="theme-color"]').setAttribute('content', dark ? '#121212' : '#f2f2f7');
+        document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]').setAttribute('content', dark ? 'black' : 'default');
+    }
+
+    if (darkQuery.addEventListener) darkQuery.addEventListener('change', applyTheme);
+    else if (darkQuery.addListener) darkQuery.addListener(applyTheme);
+
+    // ---------- Datumhjälpare ----------
+    // Påskdagen (Gregorianska kalendern)
+    function easterSunday(y) {
+        const a = y % 19, b = Math.floor(y / 100), c = y % 100;
+        const d = Math.floor(b / 4), e = b % 4;
+        const f = Math.floor((b + 8) / 25);
+        const g = Math.floor((b - f + 1) / 3);
+        const h = (19 * a + b - d - g + 15) % 30;
+        const i = Math.floor(c / 4), k = c % 4;
+        const l = (32 + 2 * e + 2 * i - h - k) % 7;
+        const m = Math.floor((a + 11 * h + 22 * l) / 451);
+        const month = Math.floor((h + l - 7 * m + 114) / 31);
+        const day = ((h + l - 7 * m + 114) % 31) + 1;
+        return new Date(y, month - 1, day);
+    }
+
+    function addDays(date, n) {
+        return new Date(date.getFullYear(), date.getMonth(), date.getDate() + n);
+    }
+
+    // Första lördagen på eller efter ett visst datum
+    function saturdayOnOrAfter(y, month, day) {
+        let d = new Date(y, month, day);
+        while (d.getDay() !== 6) d = addDays(d, 1);
+        return d;
+    }
+
+    // ISO-veckonummer
+    function isoWeek(date) {
+        const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+        const dayNum = d.getUTCDay() || 7;
+        d.setUTCDate(d.getUTCDate() + 4 - dayNum);
+        const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+        return Math.ceil(((d - yearStart) / DAY + 1) / 7);
+    }
+
+    // ---------- Helgdagar ----------
+    // Alla fasta helgdagar och lediga dagar (används också för att flytta löningsdagen)
+    function getBaseHolidays(y) {
+        const easter = easterSunday(y);
+        const midsummerDay = saturdayOnOrAfter(y, 5, 20);
+
+        return [
+            { name: "Nyårsdagen",            date: new Date(y, 0, 1),           icon: "🎆" },
+            { name: "Trettondagen",          date: new Date(y, 0, 6),           icon: "👑" },
+            { name: "Långfredagen",          date: addDays(easter, -2),         icon: "✝️" },
+            { name: "Påskdagen",             date: easter,                      icon: "🐣" },
+            { name: "Annandag påsk",         date: addDays(easter, 1),          icon: "🐇" },
+            { name: "Första maj",            date: new Date(y, 4, 1),           icon: "🎈" },
+            { name: "Kristi himmelsfärd",    date: addDays(easter, 39),         icon: "☁️" },
+            { name: "Pingstdagen",           date: addDays(easter, 49),         icon: "🕊️" },
+            { name: "Midsommarafton",        date: addDays(midsummerDay, -1),   icon: "🌼", eve: true },
+            { name: "Midsommardagen",        date: midsummerDay,                icon: "🌿" },
+            { name: "Alla helgons dag",      date: saturdayOnOrAfter(y, 9, 31), icon: "🕯️" },
+            { name: "Självständighetsdagen", date: new Date(y, 11, 6),          icon: "🇫🇮" },
+            { name: "Julafton",              date: new Date(y, 11, 24),         icon: "🎅", eve: true },
+            { name: "Juldagen",              date: new Date(y, 11, 25),         icon: "🎄" },
+            { name: "Annandag jul",          date: new Date(y, 11, 26),         icon: "🏇" }
+        ];
+    }
+
+    // Dagar som visas: fasta + de extra som är påslagna i inställningarna
+    function getHolidays(y) {
+        const list = getBaseHolidays(y);
+        if (settings.easterEve) {
+            list.push({ name: "Påskafton", date: addDays(easterSunday(y), -1), icon: "🥚", eve: true });
+        }
+        if (settings.newYearsEve) {
+            list.push({ name: "Nyårsafton", date: new Date(y, 11, 31), icon: "🥂", eve: true });
+        }
+        return list;
+    }
+
+    // ---------- Lön ----------
+    function isNonWorkingDay(d) {
+        const wd = d.getDay();
+        if (wd === 0 || wd === 6) return true;
+        return getBaseHolidays(d.getFullYear()).some(h => h.date.getTime() === d.getTime());
+    }
+
+    // Löningsdagen för en given månad, med helgjustering
+    function payDateFor(y, m) {
+        const daysInMonth = new Date(y, m + 1, 0).getDate();
+        let d = new Date(y, m, Math.min(settings.payDay, daysInMonth));
+        if (settings.weekendRule !== 'none') {
+            const step = settings.weekendRule === 'before' ? -1 : 1;
+            let guard = 0;
+            while (isNonWorkingDay(d) && guard++ < 10) d = addDays(d, step);
+        }
+        return d;
+    }
+
+    function nextPayDate() {
+        let p = payDateFor(today.getFullYear(), today.getMonth());
+        if (p < today) p = payDateFor(today.getFullYear(), today.getMonth() + 1);
+        return p;
+    }
+
+    // ---------- Visning ----------
+    function daysUntil(date) {
+        return Math.round((date - today) / DAY);
+    }
+
+    function unit(n) {
+        return n === 1 ? "dag" : "dagar";
+    }
+
+    function countdown(diff, name) {
+        if (diff === 0) return { big: "Idag", text: name };
+        if (diff > 0) return { big: diff, text: `${unit(diff)} till ${name}` };
+        const n = Math.abs(diff);
+        return { big: n, text: `${unit(n)} sedan ${name}` };
+    }
+
+    function fullDate(d) {
+        return `${weekdays[d.getDay()]} ${d.getDate()} ${months[d.getMonth()]}`;
+    }
+
+    function renderHeader() {
+        document.getElementById('today-name').innerText = weekdays[today.getDay()];
+        document.getElementById('today-full').innerText = `${today.getDate()} ${months[today.getMonth()]} ${today.getFullYear()}`;
+        const wk = document.getElementById('week-line');
+        wk.innerText = settings.showWeek ? `vecka ${isoWeek(today)}` : "";
+        wk.style.display = settings.showWeek ? "block" : "none";
+    }
+
+    function renderPay() {
+        const section = document.getElementById('pay-section');
+        const isCurrentMonth = viewYear === today.getFullYear() && viewMonth === today.getMonth();
+        const visible = settings.showPay && isCurrentMonth;
+        section.style.display = visible ? "block" : "none";
+        if (!visible) return;
+
+        const payDate = nextPayDate();
+        const diffPay = daysUntil(payDate);
+        const pay = diffPay === 0
+            ? { big: "Idag", text: "är det lön! 🎉" }
+            : countdown(diffPay, "lön");
+
+        document.getElementById('pay-container').innerHTML = `
+            <div class="card">
+                <div class="icon-box">💰</div>
+                <div class="info-box">
+                    <span class="days-count">${pay.big}</span>
+                    <span class="label-text">${pay.text}</span>
+                    <span class="date-line">${fullDate(payDate)}</span>
+                </div>
+            </div>`;
+    }
+
+    function renderHolidays() {
+        document.getElementById('holiday-header').innerText = `Lediga dagar i ${months[viewMonth]}`;
+
+        const list = getHolidays(viewYear)
+            .filter(h => h.date.getMonth() === viewMonth)
+            .sort((a, b) => a.date - b.date);
+
+        const container = document.getElementById('holidays-container');
+
+        if (list.length === 0) {
+            container.innerHTML = `<div class="empty">Inga lediga dagar i ${months[viewMonth]}</div>`;
+            return;
+        }
+
+        container.innerHTML = list.map(h => {
+            const diff = daysUntil(h.date);
+            const c = countdown(diff, h.name);
+            const cls = `card ${h.eve ? "eve-card" : "holiday-card"}${diff < 0 ? " past" : ""}`;
+            return `
+                <div class="${cls}">
+                    <div class="icon-box">${h.icon}</div>
+                    <div class="info-box">
+                        <span class="days-count">${c.big}</span>
+                        <span class="label-text">${c.text}</span>
+                        <span class="date-line">${fullDate(h.date)}</span>
+                    </div>
+                </div>`;
+        }).join("");
+    }
+
+    function renderNav() {
+        const isCurrentMonth = viewYear === today.getFullYear() && viewMonth === today.getMonth();
+        document.getElementById('month-label').innerHTML =
+            `<small>${isCurrentMonth ? "" : "Tryck för idag"}</small>${months[viewMonth]} ${viewYear}`;
+    }
+
+    function render() {
+        renderHeader();
+        renderPay();
+        renderHolidays();
+        renderNav();
+    }
+
+    function changeMonth(delta) {
+        viewMonth += delta;
+        if (viewMonth < 0) { viewMonth = 11; viewYear--; }
+        if (viewMonth > 11) { viewMonth = 0; viewYear++; }
+        render();
+    }
+
+    // ---------- Inställningspanel ----------
+    function syncSettingsUI() {
+        document.getElementById('set-showPay').checked = settings.showPay;
+        document.getElementById('set-payDay').value = String(settings.payDay);
+        document.getElementById('set-weekendRule').value = settings.weekendRule;
+        document.getElementById('set-newYearsEve').checked = settings.newYearsEve;
+        document.getElementById('set-easterEve').checked = settings.easterEve;
+        document.getElementById('set-showWeek').checked = settings.showWeek;
+
+        document.querySelectorAll('#set-theme button').forEach(b => {
+            b.classList.toggle('active', b.dataset.themeVal === settings.theme);
+        });
+
+        // Gråa ut löneinställningarna när lönekortet är avstängt
+        ['row-payDay', 'row-weekendRule'].forEach(id => {
+            document.getElementById(id).classList.toggle('disabled', !settings.showPay);
+        });
+        document.getElementById('set-payDay').disabled = !settings.showPay;
+        document.getElementById('set-weekendRule').disabled = !settings.showPay;
+    }
+
+    function changed() {
+        saveSettings();
+        syncSettingsUI();
+        applyTheme();
+        render();
+    }
+
+    function bindCheckbox(id, key) {
+        document.getElementById(id).addEventListener('change', e => {
+            settings[key] = e.target.checked;
+            changed();
+        });
+    }
+
+    function openSettings() {
+        syncSettingsUI();
+        document.getElementById('overlay').classList.add('open');
+        document.body.classList.add('no-scroll');
+    }
+
+    function closeSettings() {
+        document.getElementById('overlay').classList.remove('open');
+        document.body.classList.remove('no-scroll');
+    }
+
+    function init() {
+        // Fyll i valet för löningsdag (1-31)
+        const daySelect = document.getElementById('set-payDay');
+        for (let i = 1; i <= 31; i++) {
+            const o = document.createElement('option');
+            o.value = String(i);
+            o.textContent = i === 31 ? "31 (sista dagen)" : String(i);
+            daySelect.appendChild(o);
+        }
+
+        document.getElementById('prev').addEventListener('click', () => changeMonth(-1));
+        document.getElementById('next').addEventListener('click', () => changeMonth(1));
+        document.getElementById('month-label').addEventListener('click', () => {
+            viewYear = today.getFullYear();
+            viewMonth = today.getMonth();
+            render();
+        });
+
+        document.getElementById('open-settings').addEventListener('click', openSettings);
+        document.getElementById('close-settings').addEventListener('click', closeSettings);
+        document.getElementById('overlay').addEventListener('click', e => {
+            if (e.target.id === 'overlay') closeSettings();
+        });
+
+        bindCheckbox('set-showPay', 'showPay');
+        bindCheckbox('set-newYearsEve', 'newYearsEve');
+        bindCheckbox('set-easterEve', 'easterEve');
+        bindCheckbox('set-showWeek', 'showWeek');
+
+        daySelect.addEventListener('change', e => {
+            settings.payDay = parseInt(e.target.value, 10);
+            changed();
+        });
+        document.getElementById('set-weekendRule').addEventListener('change', e => {
+            settings.weekendRule = e.target.value;
+            changed();
+        });
+        document.querySelectorAll('#set-theme button').forEach(b => {
+            b.addEventListener('click', () => {
+                settings.theme = b.dataset.themeVal;
+                changed();
+            });
+        });
+
+        applyTheme();
+        syncSettingsUI();
+        render();
+    }
+
+    init();
+</script>
+</body>
+</html>
