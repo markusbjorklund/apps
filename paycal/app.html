@@ -4,11 +4,15 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="Paycal">
     <meta name="apple-mobile-web-app-status-bar-style" content="black">
     <meta name="theme-color" content="#121212">
-    <title>Lön & Ledigt</title>
+    <title>Paycal</title>
 
-    <link rel="apple-touch-icon" href="apple-touch-icon.png">
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="apple-touch-icon" href="icons/icon-192.png">
+    <link rel="icon" type="image/png" href="icons/icon-192.png">
 
     <style>
         :root {
@@ -184,6 +188,40 @@
             height: 0.9rem;
         }
 
+        /* Banner när en ny version finns */
+        .update-banner {
+            position: fixed;
+            left: 20px;
+            right: 20px;
+            bottom: calc(80px + env(safe-area-inset-bottom, 0px));
+            max-width: 410px;
+            margin: 0 auto;
+            display: none;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            background: var(--primary);
+            color: #fff;
+            padding: 12px 14px 12px 18px;
+            border-radius: 16px;
+            box-shadow: var(--shadow);
+            z-index: 15;
+            font-weight: 600;
+        }
+
+        .update-banner.show { display: flex; }
+
+        .update-banner button {
+            border: none;
+            background: #fff;
+            color: #0a4a99;
+            font: inherit;
+            font-weight: 700;
+            padding: 8px 14px;
+            border-radius: 10px;
+            cursor: pointer;
+        }
+
         /* Inställningspanel */
         .overlay {
             position: fixed;
@@ -242,6 +280,18 @@
         .row:first-child { border-top: none; }
         .row.disabled { opacity: 0.4; pointer-events: none; }
         .row-label { font-size: 1rem; }
+        .row-value { font-size: 0.95rem; color: var(--text-secondary); text-align: right; }
+
+        .link-btn {
+            border: none;
+            background: transparent;
+            color: var(--primary);
+            font: inherit;
+            font-size: 1rem;
+            font-weight: 600;
+            padding: 6px 0 6px 10px;
+            cursor: pointer;
+        }
 
         select {
             font: inherit;
@@ -322,6 +372,11 @@
     </div>
 </div>
 
+<div class="update-banner" id="update-banner">
+    <span>Ny version finns</span>
+    <button id="update-btn">Uppdatera</button>
+</div>
+
 <nav>
     <div class="nav-inner">
         <button class="nav-btn" id="prev" aria-label="Föregående månad">‹</button>
@@ -384,6 +439,18 @@
                 </div>
             </div>
         </div>
+
+        <div class="section-title">Om appen</div>
+        <div class="group">
+            <div class="row">
+                <span class="row-label">Version</span>
+                <span class="row-value" id="version-text">--</span>
+            </div>
+            <div class="row">
+                <span class="row-value" id="update-status">&nbsp;</span>
+                <button class="link-btn" id="check-update">Sök uppdatering</button>
+            </div>
+        </div>
     </div>
 </div>
 
@@ -400,7 +467,7 @@
     let viewMonth = today.getMonth();
 
     // ---------- Inställningar ----------
-    const STORAGE_KEY = 'lediga-dagar-settings';
+    const STORAGE_KEY = 'paycal:settings';
     const DEFAULTS = {
         showPay: true,
         payDay: 4,
@@ -685,6 +752,85 @@
         document.body.classList.remove('no-scroll');
     }
 
+    // ---------- Version och uppdateringar (PWA) ----------
+    let swReg = null;
+    let waitingWorker = null;
+    let updateRequested = false;
+
+    function setVersionText(v) {
+        document.getElementById('version-text').innerText = v || "okänd";
+    }
+
+    function showUpdateBanner(worker) {
+        waitingWorker = worker;
+        document.getElementById('update-banner').classList.add('show');
+    }
+
+    // Reservplan om ingen service worker finns: läs versionen direkt från version.json
+    function loadVersionFromFile() {
+        fetch('version.json', { cache: 'no-store' })
+            .then(r => r.json())
+            .then(v => setVersionText(v.version))
+            .catch(() => {});
+    }
+
+    function setupServiceWorker() {
+        loadVersionFromFile();
+        if (!('serviceWorker' in navigator)) return;
+
+        navigator.serviceWorker.addEventListener('message', e => {
+            if (e.data && e.data.type === 'VERSION') setVersionText(e.data.version);
+        });
+
+        // Ladda om först när användaren själv har bett om uppdatering
+        navigator.serviceWorker.addEventListener('controllerchange', () => {
+            if (updateRequested) window.location.reload();
+        });
+
+        navigator.serviceWorker.register('sw.js').then(reg => {
+            swReg = reg;
+
+            if (reg.waiting && navigator.serviceWorker.controller) showUpdateBanner(reg.waiting);
+
+            reg.addEventListener('updatefound', () => {
+                const worker = reg.installing;
+                if (!worker) return;
+                worker.addEventListener('statechange', () => {
+                    if (worker.state === 'installed' && navigator.serviceWorker.controller) {
+                        showUpdateBanner(worker);
+                    }
+                });
+            });
+
+            return navigator.serviceWorker.ready;
+        }).then(reg => {
+            const sw = navigator.serviceWorker.controller || (reg && reg.active);
+            if (sw) sw.postMessage({ type: 'GET_VERSION' });
+        }).catch(() => {});
+
+        // En hemskärmsapp ligger ofta kvar i bakgrunden: sök uppdatering när den väcks
+        document.addEventListener('visibilitychange', () => {
+            if (!document.hidden && swReg) swReg.update().catch(() => {});
+        });
+    }
+
+    function checkForUpdate() {
+        const status = document.getElementById('update-status');
+        if (!swReg) {
+            status.innerText = "Ingen uppdateringsfunktion i den här webbläsaren";
+            return;
+        }
+        status.innerText = "Söker…";
+        swReg.update().then(() => {
+            setTimeout(() => {
+                const bannerShown = document.getElementById('update-banner').classList.contains('show');
+                status.innerText = bannerShown ? "Ny version finns" : "Du har den senaste versionen";
+            }, 1500);
+        }).catch(() => {
+            status.innerText = "Kunde inte söka (offline?)";
+        });
+    }
+
     function init() {
         // Fyll i valet för löningsdag (1-31)
         const daySelect = document.getElementById('set-payDay');
@@ -729,9 +875,17 @@
             });
         });
 
+        document.getElementById('update-btn').addEventListener('click', () => {
+            updateRequested = true;
+            if (waitingWorker) waitingWorker.postMessage({ type: 'SKIP_WAITING' });
+            else window.location.reload();
+        });
+        document.getElementById('check-update').addEventListener('click', checkForUpdate);
+
         applyTheme();
         syncSettingsUI();
         render();
+        setupServiceWorker();
     }
 
     init();
