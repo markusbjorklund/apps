@@ -791,10 +791,10 @@
             if (updateRequested) window.location.reload();
         });
 
-        navigator.serviceWorker.register('sw.js').then(reg => {
+        navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => {
             swReg = reg;
 
-            if (reg.waiting && navigator.serviceWorker.controller) showUpdateBanner(reg.waiting);
+            if (reg.waiting) showUpdateBanner(reg.waiting);
 
             reg.addEventListener('updatefound', () => {
                 const worker = reg.installing;
@@ -848,7 +848,7 @@
             });
         }
 
-        if (swReg.waiting && navigator.serviceWorker.controller) {
+        if (swReg.waiting) {
             showUpdateBanner(swReg.waiting);
             status.innerText = "Ny version finns, tryck på Uppdatera";
             return;
@@ -859,7 +859,21 @@
         try { latest = await fetchLatestVersion(); } catch (e) {}
 
         if (latest && installedVersion && latest !== installedVersion) {
-            status.innerText = `Servern har ${latest}, men den hämtades inte. Stäng appen helt och öppna den igen.`;
+            // Förklara varför: är sw.js på servern gammal, eller gick installationen inte igenom?
+            let swVersion = null;
+            try {
+                const text = await fetch('sw.js', { cache: 'no-store' }).then(r => r.text());
+                const m = text.match(/const VERSION = '([^']+)'/);
+                swVersion = m ? m[1] : null;
+            } catch (e) {}
+
+            if (swVersion && swVersion === installedVersion) {
+                status.innerText = `version.json har ${latest}, men sw.js på servern har fortfarande ${swVersion}. Ändra VERSION i sw.js och pusha.`;
+            } else if (swVersion) {
+                status.innerText = `sw.js har ${swVersion}, men installationen gick inte igenom. Stäng appen helt och öppna den igen.`;
+            } else {
+                status.innerText = `Servern har ${latest}, men den hämtades inte. Stäng appen helt och öppna den igen.`;
+            }
         } else {
             status.innerText = "Du har den senaste versionen";
         }
