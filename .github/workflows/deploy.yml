@@ -1,0 +1,57 @@
+name: Publicera appar
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Hämta koden
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # hela historiken behövs för att hitta senaste ändringen per app
+
+      - name: Skapa versionsfiler
+        run: |
+          # Varje app (mapp med version.json) får version = datum + commit-id för
+          # den senaste ändringen i just den mappen. En app som inte ändrats behåller
+          # alltså sin version, så den får ingen "ny version"-banner i onödan.
+          export TZ=Europe/Helsinki
+          for file in */version.json; do
+            [ -f "$file" ] || continue
+            dir=$(dirname "$file")
+            # version.json ingår inte i jämförelsen, eftersom den skrivs om här
+            sha=$(git log -1 --format=%h -- "$dir" ":(exclude)$dir/version.json")
+            [ -n "$sha" ] || sha=$(git rev-parse --short HEAD)
+            day=$(git log -1 --date=format-local:%Y.%m.%d --format=%cd "$sha")
+            iso=$(git log -1 --date=format-local:%Y-%m-%d --format=%cd "$sha")
+            printf '{\n  "version": "%s-%s",\n  "date": "%s"\n}\n' "$day" "$sha" "$iso" > "$file"
+            echo "$dir -> $(tr -d '\n ' < "$file")"
+          done
+
+      - name: Förbered Pages
+        uses: actions/configure-pages@v5
+
+      - name: Packa sidan
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: .
+
+      - name: Publicera
+        id: deployment
+        uses: actions/deploy-pages@v4
