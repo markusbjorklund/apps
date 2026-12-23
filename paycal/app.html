@@ -415,6 +415,10 @@
         <div class="section-title">Lediga dagar</div>
         <div class="group">
             <div class="row">
+                <span class="row-label">Dölj passerade dagar</span>
+                <label class="switch"><input type="checkbox" id="set-hidePast"><span class="slider"></span></label>
+            </div>
+            <div class="row">
                 <span class="row-label">Nyårsafton</span>
                 <label class="switch"><input type="checkbox" id="set-newYearsEve"><span class="slider"></span></label>
             </div>
@@ -472,6 +476,7 @@
         showPay: true,
         payDay: 4,
         weekendRule: 'before',   // none | before | after
+        hidePast: false,
         newYearsEve: false,
         easterEve: false,
         showWeek: true,
@@ -659,14 +664,19 @@
     function renderHolidays() {
         document.getElementById('holiday-header').innerText = `Lediga dagar i ${months[viewMonth]}`;
 
-        const list = getHolidays(viewYear)
+        let list = getHolidays(viewYear)
             .filter(h => h.date.getMonth() === viewMonth)
             .sort((a, b) => a.date - b.date);
+
+        const total = list.length;
+        if (settings.hidePast) list = list.filter(h => daysUntil(h.date) >= 0);
 
         const container = document.getElementById('holidays-container');
 
         if (list.length === 0) {
-            container.innerHTML = `<div class="empty">Inga lediga dagar i ${months[viewMonth]}</div>`;
+            container.innerHTML = total > 0
+                ? `<div class="empty">Alla lediga dagar i ${months[viewMonth]} har passerat</div>`
+                : `<div class="empty">Inga lediga dagar i ${months[viewMonth]}</div>`;
             return;
         }
 
@@ -711,6 +721,7 @@
         document.getElementById('set-showPay').checked = settings.showPay;
         document.getElementById('set-payDay').value = String(settings.payDay);
         document.getElementById('set-weekendRule').value = settings.weekendRule;
+        document.getElementById('set-hidePast').checked = settings.hidePast;
         document.getElementById('set-newYearsEve').checked = settings.newYearsEve;
         document.getElementById('set-easterEve').checked = settings.easterEve;
         document.getElementById('set-showWeek').checked = settings.showWeek;
@@ -931,6 +942,7 @@
         });
 
         bindCheckbox('set-showPay', 'showPay');
+        bindCheckbox('set-hidePast', 'hidePast');
         bindCheckbox('set-newYearsEve', 'newYearsEve');
         bindCheckbox('set-easterEve', 'easterEve');
         bindCheckbox('set-showWeek', 'showWeek');
