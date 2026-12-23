@@ -1,7 +1,7 @@
 // Paycal service worker
 // VERSION ändras vid varje ny utgåva (just nu för hand, i steg 2 automatiskt).
 // Det är ändringen i den här filen som får telefonen att upptäcka en ny version.
-const VERSION = '2026.12.23-3';
+const VERSION = '2026.12.23-4';
 const CACHE = `paycal-${VERSION}`;
 
 const ASSETS = [
