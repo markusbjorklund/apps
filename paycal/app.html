@@ -205,7 +205,7 @@
             padding: 12px 14px 12px 18px;
             border-radius: 16px;
             box-shadow: var(--shadow);
-            z-index: 15;
+            z-index: 30;
             font-weight: 600;
         }
 
@@ -757,7 +757,10 @@
     let waitingWorker = null;
     let updateRequested = false;
 
+    let installedVersion = null;
+
     function setVersionText(v) {
+        installedVersion = v || null;
         document.getElementById('version-text').innerText = v || "okänd";
     }
 
@@ -766,17 +769,18 @@
         document.getElementById('update-banner').classList.add('show');
     }
 
-    // Reservplan om ingen service worker finns: läs versionen direkt från version.json
-    function loadVersionFromFile() {
-        fetch('version.json', { cache: 'no-store' })
+    // Senaste versionen enligt servern (version.json), alltid direkt från nätet
+    function fetchLatestVersion() {
+        return fetch('version.json', { cache: 'no-store' })
             .then(r => r.json())
-            .then(v => setVersionText(v.version))
-            .catch(() => {});
+            .then(v => v.version);
     }
 
     function setupServiceWorker() {
-        loadVersionFromFile();
-        if (!('serviceWorker' in navigator)) return;
+        if (!('serviceWorker' in navigator)) {
+            fetchLatestVersion().then(setVersionText).catch(() => {});
+            return;
+        }
 
         navigator.serviceWorker.addEventListener('message', e => {
             if (e.data && e.data.type === 'VERSION') setVersionText(e.data.version);
@@ -814,21 +818,51 @@
         });
     }
 
-    function checkForUpdate() {
+    async function checkForUpdate() {
         const status = document.getElementById('update-status');
         if (!swReg) {
             status.innerText = "Ingen uppdateringsfunktion i den här webbläsaren";
             return;
         }
         status.innerText = "Söker…";
-        swReg.update().then(() => {
-            setTimeout(() => {
-                const bannerShown = document.getElementById('update-banner').classList.contains('show');
-                status.innerText = bannerShown ? "Ny version finns" : "Du har den senaste versionen";
-            }, 1500);
-        }).catch(() => {
+
+        try {
+            await swReg.update();
+        } catch (e) {
             status.innerText = "Kunde inte söka (offline?)";
-        });
+            return;
+        }
+
+        // Vänta (högst 15 s) tills en ny version har installerats klart
+        const worker = swReg.installing;
+        if (worker && worker.state !== 'installed' && worker.state !== 'redundant') {
+            status.innerText = "Hämtar ny version…";
+            await new Promise(resolve => {
+                const timer = setTimeout(resolve, 15000);
+                worker.addEventListener('statechange', () => {
+                    if (worker.state === 'installed' || worker.state === 'redundant') {
+                        clearTimeout(timer);
+                        resolve();
+                    }
+                });
+            });
+        }
+
+        if (swReg.waiting && navigator.serviceWorker.controller) {
+            showUpdateBanner(swReg.waiting);
+            status.innerText = "Ny version finns, tryck på Uppdatera";
+            return;
+        }
+
+        // Ingen ny version väntar: dubbelkolla mot servern så vi inte påstår fel
+        let latest = null;
+        try { latest = await fetchLatestVersion(); } catch (e) {}
+
+        if (latest && installedVersion && latest !== installedVersion) {
+            status.innerText = `Servern har ${latest}, men den hämtades inte. Stäng appen helt och öppna den igen.`;
+        } else {
+            status.innerText = "Du har den senaste versionen";
+        }
     }
 
     function init() {
