@@ -753,11 +753,14 @@
     }
 
     // ---------- Version och uppdateringar (PWA) ----------
+    // Versionen styrs av version.json. Appen registrerar sw.js?v=<version>, så varje ny version
+    // är en ny adress som ingen cache har sett. Då kan telefonen aldrig missa en uppdatering.
     let swReg = null;
     let waitingWorker = null;
     let updateRequested = false;
-
+    let updateListenerAdded = false;
     let installedVersion = null;
+    let latestVersion = null;
 
     function setVersionText(v) {
         installedVersion = v || null;
@@ -776,6 +779,51 @@
             .then(v => v.version);
     }
 
+    // Bevaka en ny service worker och visa bannern när den är installerad och väntar
+    function trackWorker(worker) {
+        if (!worker) return;
+        const check = () => {
+            if (worker.state === 'installed' && navigator.serviceWorker.controller) {
+                showUpdateBanner(worker);
+            }
+        };
+        check();
+        worker.addEventListener('statechange', check);
+    }
+
+    function askVersion() {
+        const sw = navigator.serviceWorker.controller || (swReg && swReg.active);
+        if (sw) sw.postMessage({ type: 'GET_VERSION' });
+    }
+
+    // Läs senaste versionen och registrera sw.js?v=<version>. Ny version = ny adress = ny installation.
+    async function syncServiceWorker() {
+        latestVersion = null;
+        try { latestVersion = await fetchLatestVersion(); } catch (e) {}
+
+        let reg;
+        if (latestVersion) {
+            reg = await navigator.serviceWorker.register(
+                `sw.js?v=${encodeURIComponent(latestVersion)}`,
+                { updateViaCache: 'none' }
+            );
+        } else {
+            // Offline: behåll det som redan är installerat
+            reg = await navigator.serviceWorker.getRegistration();
+            if (!reg) reg = await navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' });
+        }
+
+        swReg = reg;
+        if (!updateListenerAdded) {
+            updateListenerAdded = true;
+            reg.addEventListener('updatefound', () => trackWorker(reg.installing));
+        }
+        // register() kan svara när den nya versionen redan är på väg in, så kolla direkt också
+        trackWorker(reg.installing);
+        trackWorker(reg.waiting);
+        return reg;
+    }
+
     function setupServiceWorker() {
         if (!('serviceWorker' in navigator)) {
             fetchLatestVersion().then(setVersionText).catch(() => {});
@@ -789,52 +837,43 @@
         // Ladda om först när användaren själv har bett om uppdatering
         navigator.serviceWorker.addEventListener('controllerchange', () => {
             if (updateRequested) window.location.reload();
+            else askVersion();
         });
 
-        navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => {
-            swReg = reg;
-
-            if (reg.waiting) showUpdateBanner(reg.waiting);
-
-            reg.addEventListener('updatefound', () => {
-                const worker = reg.installing;
-                if (!worker) return;
-                worker.addEventListener('statechange', () => {
-                    if (worker.state === 'installed' && navigator.serviceWorker.controller) {
-                        showUpdateBanner(worker);
-                    }
-                });
-            });
-
-            return navigator.serviceWorker.ready;
-        }).then(reg => {
-            const sw = navigator.serviceWorker.controller || (reg && reg.active);
-            if (sw) sw.postMessage({ type: 'GET_VERSION' });
-        }).catch(() => {});
+        syncServiceWorker()
+            .then(() => navigator.serviceWorker.ready)
+            .then(askVersion)
+            .catch(() => {});
 
         // En hemskärmsapp ligger ofta kvar i bakgrunden: sök uppdatering när den väcks
         document.addEventListener('visibilitychange', () => {
-            if (!document.hidden && swReg) swReg.update().catch(() => {});
+            if (!document.hidden) syncServiceWorker().catch(() => {});
         });
     }
 
     async function checkForUpdate() {
         const status = document.getElementById('update-status');
-        if (!swReg) {
+        if (!('serviceWorker' in navigator)) {
             status.innerText = "Ingen uppdateringsfunktion i den här webbläsaren";
             return;
         }
         status.innerText = "Söker…";
 
         try {
-            await swReg.update();
+            await syncServiceWorker();
         } catch (e) {
             status.innerText = "Kunde inte söka (offline?)";
             return;
         }
 
+        if (!latestVersion) {
+            status.innerText = "Kunde inte nå servern (offline?)";
+            return;
+        }
+
         // Vänta (högst 15 s) tills en ny version har installerats klart
         const worker = swReg.installing;
+        let failed = false;
         if (worker && worker.state !== 'installed' && worker.state !== 'redundant') {
             status.innerText = "Hämtar ny version…";
             await new Promise(resolve => {
@@ -847,6 +886,7 @@
                 });
             });
         }
+        if (worker && worker.state === 'redundant') failed = true;
 
         if (swReg.waiting) {
             showUpdateBanner(swReg.waiting);
@@ -854,26 +894,13 @@
             return;
         }
 
-        // Ingen ny version väntar: dubbelkolla mot servern så vi inte påstår fel
-        let latest = null;
-        try { latest = await fetchLatestVersion(); } catch (e) {}
+        askVersion();
+        await new Promise(r => setTimeout(r, 400));
 
-        if (latest && installedVersion && latest !== installedVersion) {
-            // Förklara varför: är sw.js på servern gammal, eller gick installationen inte igenom?
-            let swVersion = null;
-            try {
-                const text = await fetch('sw.js', { cache: 'no-store' }).then(r => r.text());
-                const m = text.match(/const VERSION = '([^']+)'/);
-                swVersion = m ? m[1] : null;
-            } catch (e) {}
-
-            if (swVersion && swVersion === installedVersion) {
-                status.innerText = `version.json har ${latest}, men sw.js på servern har fortfarande ${swVersion}. Ändra VERSION i sw.js och pusha.`;
-            } else if (swVersion) {
-                status.innerText = `sw.js har ${swVersion}, men installationen gick inte igenom. Stäng appen helt och öppna den igen.`;
-            } else {
-                status.innerText = `Servern har ${latest}, men den hämtades inte. Stäng appen helt och öppna den igen.`;
-            }
+        if (failed) {
+            status.innerText = "Installationen av den nya versionen misslyckades. Försök igen.";
+        } else if (installedVersion && installedVersion !== latestVersion) {
+            status.innerText = `Servern har ${latestVersion}, men appen kör ${installedVersion}. Stäng appen helt och öppna den igen.`;
         } else {
             status.innerText = "Du har den senaste versionen";
         }

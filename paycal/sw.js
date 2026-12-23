@@ -1,7 +1,9 @@
 // Paycal service worker
-// VERSION ändras vid varje ny utgåva (just nu för hand, i steg 2 automatiskt).
-// Det är ändringen i den här filen som får telefonen att upptäcka en ny version.
-const VERSION = '2026.12.23-4';
+//
+// Versionen kommer från adressen (sw.js?v=<version>), som appen sätter utifrån version.json.
+// Det betyder att du bara behöver ändra versionen i version.json: varje ny version är en
+// ny adress som ingen webbläsarcache har sett, så telefonen måste alltid hämta den på nytt.
+const VERSION = new URL(self.location.href).searchParams.get('v') || 'dev';
 const CACHE = `paycal-${VERSION}`;
 
 const ASSETS = [
