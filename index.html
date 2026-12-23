@@ -190,7 +190,7 @@
     document.body.classList.toggle('ios', isIOS);
     document.body.classList.toggle('android', isAndroid);
 
-    document.getElementById('footer').textContent = `© ${new Date().getFullYear()} Markus Björklund`;
+    document.getElementById('footer').textContent = 'Av Markus Björklund';
 
     function esc(s) {
         return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
