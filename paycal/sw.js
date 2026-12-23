@@ -1,10 +1,11 @@
-// Paycal service worker
+// Service worker (appens id sätts på en enda rad nedan)
 //
 // Versionen kommer från adressen (sw.js?v=<version>), som appen sätter utifrån version.json.
 // Det betyder att du bara behöver ändra versionen i version.json: varje ny version är en
 // ny adress som ingen webbläsarcache har sett, så telefonen måste alltid hämta den på nytt.
+const APP = 'paycal';   // appens id: samma som mappnamnet, används som prefix för cachen
 const VERSION = new URL(self.location.href).searchParams.get('v') || 'dev';
-const CACHE = `paycal-${VERSION}`;
+const CACHE = `${APP}-${VERSION}`;
 
 const ASSETS = [
     './app.html',
@@ -35,7 +36,7 @@ self.addEventListener('activate', event => {
         caches.keys()
             .then(keys => Promise.all(
                 keys
-                    .filter(k => k.startsWith('paycal-') && k !== CACHE)
+                    .filter(k => k.startsWith(`${APP}-`) && k !== CACHE)
                     .map(k => caches.delete(k))
             ))
             .then(() => self.clients.claim())

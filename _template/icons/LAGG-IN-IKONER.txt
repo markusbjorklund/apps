@@ -1,0 +1,4 @@
+Lägg in två PNG-bilder här:
+  icon-192.png  (192 x 192 px)
+  icon-512.png  (512 x 512 px)
+Hela rutan ska vara fylld med bakgrund (ingen genomskinlighet).

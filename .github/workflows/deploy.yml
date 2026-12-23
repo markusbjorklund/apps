@@ -31,10 +31,12 @@ jobs:
           # Varje app (mapp med version.json) får version = datum + commit-id för
           # den senaste ändringen i just den mappen. En app som inte ändrats behåller
           # alltså sin version, så den får ingen "ny version"-banner i onödan.
+          # Mappar som börjar med understreck (t.ex. _template) hoppas över.
           export TZ=Europe/Helsinki
           for file in */version.json; do
             [ -f "$file" ] || continue
             dir=$(dirname "$file")
+            case "$dir" in _*) continue ;; esac
             # version.json ingår inte i jämförelsen, eftersom den skrivs om här
             sha=$(git log -1 --format=%h -- "$dir" ":(exclude)$dir/version.json")
             [ -n "$sha" ] || sha=$(git rev-parse --short HEAD)
@@ -43,6 +45,68 @@ jobs:
             printf '{\n  "version": "%s-%s",\n  "date": "%s"\n}\n' "$day" "$sha" "$iso" > "$file"
             echo "$dir -> $(tr -d '\n ' < "$file")"
           done
+
+      - name: Bygg och kontrollera apps.json
+        run: |
+          python3 - <<'PY'
+          import json, os, sys
+
+          errors, apps = [], []
+          for d in sorted(os.listdir('.')):
+              if d.startswith(('_', '.')) or not os.path.isdir(d):
+                  continue
+              meta_path = os.path.join(d, 'app.json')
+              if not os.path.isfile(meta_path):
+                  continue
+
+              def fail(msg):
+                  errors.append(f"{d}: {msg}")
+
+              try:
+                  meta = json.load(open(meta_path, encoding='utf-8'))
+              except Exception as e:
+                  fail(f"app.json är inte giltig JSON ({e})")
+                  continue
+
+              for key in ('name', 'entry', 'icon'):
+                  if not isinstance(meta.get(key), str) or not meta[key].strip():
+                      fail(f"app.json saknar '{key}'")
+              for key in ('entry', 'icon'):
+                  if isinstance(meta.get(key), str) and not os.path.isfile(os.path.join(d, meta[key])):
+                      fail(f"filen '{meta[key]}' (från '{key}') finns inte i mappen")
+
+              ver_path = os.path.join(d, 'version.json')
+              if not os.path.isfile(ver_path):
+                  fail("version.json saknas")
+                  ver = {}
+              else:
+                  ver = json.load(open(ver_path, encoding='utf-8'))
+
+              if any(e.startswith(d + ':') for e in errors):
+                  continue
+
+              apps.append({
+                  'id': d,
+                  'name': meta['name'],
+                  'description': meta.get('description', ''),
+                  'entry': f"{d}/{meta['entry']}",
+                  'icon': f"{d}/{meta['icon']}",
+                  'order': meta.get('order', 100),
+                  'version': ver.get('version', ''),
+                  'date': ver.get('date', ''),
+              })
+
+          if errors:
+              for e in errors:
+                  print(f"::error::{e}")
+              sys.exit(1)
+
+          apps.sort(key=lambda a: (a['order'], a['name'].lower()))
+          for a in apps:
+              a.pop('order')
+          json.dump({'apps': apps}, open('apps.json', 'w', encoding='utf-8'), ensure_ascii=False, indent=2)
+          print(f"apps.json: {len(apps)} app(ar): " + ", ".join(a['id'] for a in apps))
+          PY
 
       - name: Förbered Pages
         uses: actions/configure-pages@v5

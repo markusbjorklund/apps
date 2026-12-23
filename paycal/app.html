@@ -222,6 +222,49 @@
             cursor: pointer;
         }
 
+        /* Installationsfält (visas när appen öppnas via startsidan med ?install) */
+        .install-banner {
+            position: fixed;
+            left: 20px;
+            right: 20px;
+            top: calc(12px + env(safe-area-inset-top, 0px));
+            max-width: 410px;
+            margin: 0 auto;
+            display: none;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            background: var(--card);
+            color: var(--text);
+            border: 1px solid var(--section-line);
+            padding: 12px 14px 12px 18px;
+            border-radius: 16px;
+            box-shadow: var(--shadow);
+            z-index: 30;
+            font-weight: 600;
+            font-size: 0.95rem;
+        }
+
+        .install-banner.show { display: flex; }
+
+        .install-banner button {
+            border: none;
+            background: var(--primary);
+            color: #fff;
+            font: inherit;
+            font-weight: 700;
+            padding: 8px 14px;
+            border-radius: 10px;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+
+        .install-banner .close {
+            background: transparent;
+            color: var(--text-secondary);
+            padding: 8px 4px;
+        }
+
         /* Inställningspanel */
         .overlay {
             position: fixed;
@@ -372,6 +415,14 @@
     </div>
 </div>
 
+<div class="install-banner" id="install-banner">
+    <span id="install-text">Installera Paycal som app</span>
+    <span>
+        <button id="install-banner-btn">Installera</button>
+        <button class="close" id="install-banner-close" aria-label="Stäng">✕</button>
+    </span>
+</div>
+
 <div class="update-banner" id="update-banner">
     <span>Ny version finns</span>
     <button id="update-btn">Uppdatera</button>
@@ -454,6 +505,10 @@
                 <span class="row-value" id="update-status">&nbsp;</span>
                 <button class="link-btn" id="check-update">Sök uppdatering</button>
             </div>
+            <div class="row" id="row-install" style="display:none">
+                <span class="row-label">Installera som app</span>
+                <button class="link-btn" id="install-btn">Installera</button>
+            </div>
         </div>
     </div>
 </div>
@@ -471,7 +526,8 @@
     let viewMonth = today.getMonth();
 
     // ---------- Inställningar ----------
-    const STORAGE_KEY = 'paycal:settings';
+    const APP = 'paycal';   // appens id: samma som mappnamnet och i sw.js
+    const STORAGE_KEY = `${APP}:settings`;
     const DEFAULTS = {
         showPay: true,
         payDay: 4,
@@ -917,6 +973,63 @@
         }
     }
 
+    // ---------- Installation (Android och Chrome) ----------
+    // iPhone saknar den här funktionen: där installerar man via Dela, Lägg till på hemskärmen.
+    let installPrompt = null;
+    const wantsInstall = new URLSearchParams(location.search).has('install');
+    const isStandalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+
+    function updateInstallUI() {
+        const can = !!installPrompt && !isStandalone;
+        document.getElementById('row-install').style.display = can ? 'flex' : 'none';
+        const banner = document.getElementById('install-banner');
+        if (wantsInstall && can) {
+            document.getElementById('install-text').innerText = 'Installera Paycal som app';
+            document.getElementById('install-banner-btn').style.display = '';
+            banner.classList.add('show');
+        } else if (!can) {
+            banner.classList.remove('show');
+        }
+    }
+
+    async function doInstall() {
+        if (!installPrompt) return;
+        installPrompt.prompt();
+        try { await installPrompt.userChoice; } catch (e) {}
+        installPrompt = null;
+        updateInstallUI();
+    }
+
+    function setupInstall() {
+        window.addEventListener('beforeinstallprompt', e => {
+            e.preventDefault();
+            installPrompt = e;
+            updateInstallUI();
+        });
+        window.addEventListener('appinstalled', () => {
+            installPrompt = null;
+            updateInstallUI();
+            closeSettings();
+        });
+        document.getElementById('install-btn').addEventListener('click', doInstall);
+        document.getElementById('install-banner-btn').addEventListener('click', doInstall);
+        document.getElementById('install-banner-close').addEventListener('click', () => {
+            document.getElementById('install-banner').classList.remove('show');
+        });
+
+        // Öppnad via startsidan men ingen installation erbjuds (redan installerad eller stöds inte)
+        if (wantsInstall) {
+            setTimeout(() => {
+                if (installPrompt) return;
+                document.getElementById('install-text').innerText = isStandalone
+                    ? 'Appen är redan installerad'
+                    : 'Använd webbläsarens meny och välj Installera app';
+                document.getElementById('install-banner-btn').style.display = 'none';
+                document.getElementById('install-banner').classList.add('show');
+            }, 3000);
+        }
+    }
+
     function init() {
         // Fyll i valet för löningsdag (1-31)
         const daySelect = document.getElementById('set-payDay');
@@ -973,6 +1086,7 @@
         syncSettingsUI();
         render();
         setupServiceWorker();
+        setupInstall();
     }
 
     init();

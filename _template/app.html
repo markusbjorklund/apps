@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <!-- ÄNDRA: namnet som står under ikonen på hemskärmen -->
+    <meta name="apple-mobile-web-app-title" content="Ny app">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="color-scheme" content="dark light">
+    <meta name="theme-color" content="#121212" media="(prefers-color-scheme: dark)">
+    <meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
+    <!-- ÄNDRA: appens titel -->
+    <title>Ny app</title>
+
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="apple-touch-icon" href="icons/icon-192.png">
+    <link rel="icon" type="image/png" href="icons/icon-192.png">
+
+    <style>
+        :root {
+            color-scheme: dark;
+            --bg: #121212;
+            --card: #1e1e1e;
+            --card-press: #2a2a2a;
+            --primary: #4da3ff;
+            --text: #ffffff;
+            --text-secondary: #b2bec3;
+            --section-line: #333;
+            --shadow: 0 8px 24px rgba(0,0,0,0.3);
+            --overlay: rgba(0,0,0,0.6);
+        }
+
+        @media (prefers-color-scheme: light) {
+            :root {
+                color-scheme: light;
+                --bg: #f2f2f7;
+                --card: #ffffff;
+                --card-press: #e5e5ea;
+                --primary: #0a7aff;
+                --text: #111111;
+                --text-secondary: #5f6b73;
+                --section-line: #d8d8de;
+                --shadow: 0 6px 18px rgba(0,0,0,0.08);
+                --overlay: rgba(0,0,0,0.35);
+            }
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            padding: calc(20px + env(safe-area-inset-top, 0px)) 20px calc(40px + env(safe-area-inset-bottom, 0px));
+        }
+
+        body.no-scroll { overflow: hidden; }
+        .container { width: 100%; max-width: 450px; }
+
+        header { position: relative; margin-bottom: 30px; text-align: center; }
+        h1 { font-size: 2rem; margin: 0; letter-spacing: -0.5px; }
+        .subtitle { color: var(--text-secondary); margin-top: 5px; font-size: 1.1rem; }
+
+        .info-btn {
+            position: absolute; top: -6px; right: -10px; width: 44px; height: 44px;
+            border: none; border-radius: 50%; background: transparent; color: var(--text);
+            font-size: 1.4rem; opacity: 0.65; cursor: pointer; -webkit-tap-highlight-color: transparent;
+        }
+        .info-btn:active { background: var(--card-press); opacity: 1; }
+
+        .card {
+            background: var(--card);
+            border-radius: 24px;
+            padding: 22px;
+            margin-bottom: 16px;
+            box-shadow: var(--shadow);
+            border-left: 8px solid var(--primary);
+        }
+
+        /* Banners */
+        .banner {
+            position: fixed; left: 20px; right: 20px; max-width: 410px; margin: 0 auto;
+            display: none; align-items: center; justify-content: space-between; gap: 12px;
+            padding: 12px 14px 12px 18px; border-radius: 16px; box-shadow: var(--shadow);
+            z-index: 30; font-weight: 600;
+        }
+        .banner.show { display: flex; }
+        .banner button { border: none; font: inherit; font-weight: 700; padding: 8px 14px; border-radius: 10px; cursor: pointer; white-space: nowrap; }
+
+        .update-banner { bottom: calc(20px + env(safe-area-inset-bottom, 0px)); background: var(--primary); color: #fff; }
+        .update-banner button { background: #fff; color: #0a4a99; }
+
+        .install-banner {
+            top: calc(12px + env(safe-area-inset-top, 0px));
+            background: var(--card); color: var(--text); border: 1px solid var(--section-line); font-size: 0.95rem;
+        }
+        .install-banner button { background: var(--primary); color: #fff; }
+        .install-banner .close { background: transparent; color: var(--text-secondary); padding: 8px 4px; }
+
+        /* Infopanel */
+        .overlay { position: fixed; inset: 0; background: var(--overlay); display: none; align-items: flex-end; justify-content: center; z-index: 20; }
+        .overlay.open { display: flex; }
+        .sheet {
+            width: 100%; max-width: 450px; max-height: 88vh; overflow-y: auto; background: var(--bg);
+            border-radius: 24px 24px 0 0; padding: 20px 20px calc(24px + env(safe-area-inset-bottom, 0px));
+        }
+        .sheet-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+        .sheet-head h2 { margin: 0; font-size: 1.4rem; }
+        .done-btn { border: none; background: transparent; color: var(--primary); font-size: 1.05rem; font-weight: 600; padding: 8px 4px; cursor: pointer; }
+        .group { background: var(--card); border-radius: 18px; overflow: hidden; box-shadow: var(--shadow); }
+        .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; min-height: 54px; border-top: 1px solid var(--section-line); }
+        .row:first-child { border-top: none; }
+        .row-value { font-size: 0.95rem; color: var(--text-secondary); text-align: right; }
+        .link-btn { border: none; background: transparent; color: var(--primary); font: inherit; font-size: 1rem; font-weight: 600; padding: 6px 0 6px 10px; cursor: pointer; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <button class="info-btn" id="open-info" aria-label="Om appen">ⓘ</button>
+        <!-- ÄNDRA: rubrik och undertext -->
+        <h1>Ny app</h1>
+        <div class="subtitle">Här börjar din app</div>
+    </header>
+
+    <!-- BYGG DIN APP HÄR -->
+    <div class="card">Appens innehåll kommer här.</div>
+</div>
+
+<div class="banner install-banner" id="install-banner">
+    <span id="install-text">Installera som app</span>
+    <span>
+        <button id="install-banner-btn">Installera</button>
+        <button class="close" id="install-banner-close" aria-label="Stäng">✕</button>
+    </span>
+</div>
+
+<div class="banner update-banner" id="update-banner">
+    <span>Ny version finns</span>
+    <button id="update-btn">Uppdatera</button>
+</div>
+
+<div class="overlay" id="overlay">
+    <div class="sheet" role="dialog" aria-label="Om appen">
+        <div class="sheet-head">
+            <h2>Om appen</h2>
+            <button class="done-btn" id="close-settings">Klar</button>
+        </div>
+        <div class="group">
+            <div class="row">
+                <span>Version</span>
+                <span class="row-value" id="version-text">--</span>
+            </div>
+            <div class="row">
+                <span class="row-value" id="update-status">&nbsp;</span>
+                <button class="link-btn" id="check-update">Sök uppdatering</button>
+            </div>
+            <div class="row" id="row-install" style="display:none">
+                <span>Installera som app</span>
+                <button class="link-btn" id="install-btn">Installera</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // ÄNDRA: appens id. Samma som mappnamnet och som APP i sw.js.
+    const APP = 'nyapp';
+
+    function openSettings() {
+        document.getElementById('overlay').classList.add('open');
+        document.body.classList.add('no-scroll');
+    }
+
+    function closeSettings() {
+        document.getElementById('overlay').classList.remove('open');
+        document.body.classList.remove('no-scroll');
+    }
+
+    // ---------- Version och uppdateringar (PWA) ----------
+    // Versionen styrs av version.json. Appen registrerar sw.js?v=<version>, så varje ny version
+    // är en ny adress som ingen cache har sett. Då kan telefonen aldrig missa en uppdatering.
+    let swReg = null;
+    let waitingWorker = null;
+    let updateRequested = false;
+    let updateListenerAdded = false;
+    let installedVersion = null;
+    let latestVersion = null;
+
+    function setVersionText(v) {
+        installedVersion = v || null;
+        document.getElementById('version-text').innerText = v || "okänd";
+    }
+
+    function showUpdateBanner(worker) {
+        waitingWorker = worker;
+        document.getElementById('update-banner').classList.add('show');
+    }
+
+    // Senaste versionen enligt servern (version.json), alltid direkt från nätet
+    function fetchLatestVersion() {
+        return fetch('version.json', { cache: 'no-store' })
+            .then(r => r.json())
+            .then(v => v.version);
+    }
+
+    // Bevaka en ny service worker och visa bannern när den är installerad och väntar
+    function trackWorker(worker) {
+        if (!worker) return;
+        const check = () => {
+            if (worker.state === 'installed' && navigator.serviceWorker.controller) {
+                showUpdateBanner(worker);
+            }
+        };
+        check();
+        worker.addEventListener('statechange', check);
+    }
+
+    function askVersion() {
+        const sw = navigator.serviceWorker.controller || (swReg && swReg.active);
+        if (sw) sw.postMessage({ type: 'GET_VERSION' });
+    }
+
+    // Läs senaste versionen och registrera sw.js?v=<version>. Ny version = ny adress = ny installation.
+    async function syncServiceWorker() {
+        latestVersion = null;
+        try { latestVersion = await fetchLatestVersion(); } catch (e) {}
+
+        let reg;
+        if (latestVersion) {
+            reg = await navigator.serviceWorker.register(
+                `sw.js?v=${encodeURIComponent(latestVersion)}`,
+                { updateViaCache: 'none' }
+            );
+        } else {
+            // Offline: behåll det som redan är installerat
+            reg = await navigator.serviceWorker.getRegistration();
+            if (!reg) reg = await navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' });
+        }
+
+        swReg = reg;
+        if (!updateListenerAdded) {
+            updateListenerAdded = true;
+            reg.addEventListener('updatefound', () => trackWorker(reg.installing));
+        }
+        // register() kan svara när den nya versionen redan är på väg in, så kolla direkt också
+        trackWorker(reg.installing);
+        trackWorker(reg.waiting);
+        return reg;
+    }
+
+    function setupServiceWorker() {
+        if (!('serviceWorker' in navigator)) {
+            fetchLatestVersion().then(setVersionText).catch(() => {});
+            return;
+        }
+
+        navigator.serviceWorker.addEventListener('message', e => {
+            if (e.data && e.data.type === 'VERSION') setVersionText(e.data.version);
+        });
+
+        // Ladda om först när användaren själv har bett om uppdatering
+        navigator.serviceWorker.addEventListener('controllerchange', () => {
+            if (updateRequested) window.location.reload();
+            else askVersion();
+        });
+
+        syncServiceWorker()
+            .then(() => navigator.serviceWorker.ready)
+            .then(askVersion)
+            .catch(() => {});
+
+        // En hemskärmsapp ligger ofta kvar i bakgrunden: sök uppdatering när den väcks
+        document.addEventListener('visibilitychange', () => {
+            if (!document.hidden) syncServiceWorker().catch(() => {});
+        });
+    }
+
+    async function checkForUpdate() {
+        const status = document.getElementById('update-status');
+        if (!('serviceWorker' in navigator)) {
+            status.innerText = "Ingen uppdateringsfunktion i den här webbläsaren";
+            return;
+        }
+        status.innerText = "Söker…";
+
+        try {
+            await syncServiceWorker();
+        } catch (e) {
+            status.innerText = "Kunde inte söka (offline?)";
+            return;
+        }
+
+        if (!latestVersion) {
+            status.innerText = "Kunde inte nå servern (offline?)";
+            return;
+        }
+
+        // Vänta (högst 15 s) tills en ny version har installerats klart
+        const worker = swReg.installing;
+        let failed = false;
+        if (worker && worker.state !== 'installed' && worker.state !== 'redundant') {
+            status.innerText = "Hämtar ny version…";
+            await new Promise(resolve => {
+                const timer = setTimeout(resolve, 15000);
+                worker.addEventListener('statechange', () => {
+                    if (worker.state === 'installed' || worker.state === 'redundant') {
+                        clearTimeout(timer);
+                        resolve();
+                    }
+                });
+            });
+        }
+        if (worker && worker.state === 'redundant') failed = true;
+
+        if (swReg.waiting) {
+            showUpdateBanner(swReg.waiting);
+            status.innerText = "Ny version finns, tryck på Uppdatera";
+            return;
+        }
+
+        askVersion();
+        await new Promise(r => setTimeout(r, 400));
+
+        if (failed) {
+            status.innerText = "Installationen av den nya versionen misslyckades. Försök igen.";
+        } else if (installedVersion && installedVersion !== latestVersion) {
+            status.innerText = `Servern har ${latestVersion}, men appen kör ${installedVersion}. Stäng appen helt och öppna den igen.`;
+        } else {
+            status.innerText = "Du har den senaste versionen";
+        }
+    }
+
+    // ---------- Installation (Android och Chrome) ----------
+    // iPhone saknar den här funktionen: där installerar man via Dela, Lägg till på hemskärmen.
+    let installPrompt = null;
+    const wantsInstall = new URLSearchParams(location.search).has('install');
+    const isStandalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+
+    function updateInstallUI() {
+        const can = !!installPrompt && !isStandalone;
+        document.getElementById('row-install').style.display = can ? 'flex' : 'none';
+        const banner = document.getElementById('install-banner');
+        if (wantsInstall && can) {
+            document.getElementById('install-text').innerText = 'Installera som app';
+            document.getElementById('install-banner-btn').style.display = '';
+            banner.classList.add('show');
+        } else if (!can) {
+            banner.classList.remove('show');
+        }
+    }
+
+    async function doInstall() {
+        if (!installPrompt) return;
+        installPrompt.prompt();
+        try { await installPrompt.userChoice; } catch (e) {}
+        installPrompt = null;
+        updateInstallUI();
+    }
+
+    function setupInstall() {
+        window.addEventListener('beforeinstallprompt', e => {
+            e.preventDefault();
+            installPrompt = e;
+            updateInstallUI();
+        });
+        window.addEventListener('appinstalled', () => {
+            installPrompt = null;
+            updateInstallUI();
+            closeSettings();
+        });
+        document.getElementById('install-btn').addEventListener('click', doInstall);
+        document.getElementById('install-banner-btn').addEventListener('click', doInstall);
+        document.getElementById('install-banner-close').addEventListener('click', () => {
+            document.getElementById('install-banner').classList.remove('show');
+        });
+
+        // Öppnad via startsidan men ingen installation erbjuds (redan installerad eller stöds inte)
+        if (wantsInstall) {
+            setTimeout(() => {
+                if (installPrompt) return;
+                document.getElementById('install-text').innerText = isStandalone
+                    ? 'Appen är redan installerad'
+                    : 'Använd webbläsarens meny och välj Installera app';
+                document.getElementById('install-banner-btn').style.display = 'none';
+                document.getElementById('install-banner').classList.add('show');
+            }, 3000);
+        }
+    }
+
+    function init() {
+        document.getElementById('open-info').addEventListener('click', openSettings);
+        document.getElementById('close-settings').addEventListener('click', closeSettings);
+        document.getElementById('overlay').addEventListener('click', e => {
+            if (e.target.id === 'overlay') closeSettings();
+        });
+
+        document.getElementById('update-btn').addEventListener('click', () => {
+            updateRequested = true;
+            if (waitingWorker) waitingWorker.postMessage({ type: 'SKIP_WAITING' });
+            else window.location.reload();
+        });
+        document.getElementById('check-update').addEventListener('click', checkForUpdate);
+
+        // BYGG DIN APP HÄR: rita appens innehåll
+
+        setupServiceWorker();
+        setupInstall();
+    }
+
+    init();
+</script>
+</body>
+</html>

@@ -1,0 +1,6 @@
+{
+  "name": "Ny app",
+  "description": "Kort beskrivning som visas på startsidan.",
+  "entry": "app.html",
+  "icon": "icons/icon-192.png"
+}
