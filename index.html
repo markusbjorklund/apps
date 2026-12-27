@@ -191,7 +191,8 @@
     document.body.classList.toggle('ios', isIOS);
     document.body.classList.toggle('android', isAndroid);
 
-    document.getElementById('footer').innerHTML = 'Av <a href="https://markusbjorklund.com" target="_blank" rel="noopener">Markus Björklund</a>';
+    document.getElementById('footer').innerHTML = 'Av <a href="https://markusbjorklund.com" target="_blank" rel="noopener">Markus Björklund</a>' +
+        ' · <a href="https://ko-fi.com/markusbjorklund" target="_blank" rel="noopener">Stöd mina appar ☕</a>';
 
     function esc(s) {
         return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

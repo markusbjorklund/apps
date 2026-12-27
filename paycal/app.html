@@ -30,6 +30,7 @@
             --nav-bg: rgba(18, 18, 18, 0.92);
             --overlay: rgba(0,0,0,0.6);
             --switch-off: #3a3a3c;
+            --vacation: #3ecf9a;
         }
 
         :root[data-theme="light"] {
@@ -47,6 +48,7 @@
             --nav-bg: rgba(242, 242, 247, 0.92);
             --overlay: rgba(0,0,0,0.35);
             --switch-off: #d1d1d6;
+            --vacation: #12a37f;
         }
 
         * { box-sizing: border-box; }
@@ -116,6 +118,7 @@
 
         .holiday-card { border-left-color: var(--accent); }
         .eve-card { border-left-color: var(--eve); }
+        .vacation-card { border-left-color: var(--vacation); }
         .past { opacity: 0.45; }
         .icon-box { font-size: 2.4rem; margin-right: 20px; min-width: 55px; text-align: center; }
         .days-count { font-size: 2.6rem; font-weight: 900; line-height: 1; display: block; }
@@ -318,6 +321,7 @@
         }
 
         .group { background: var(--card); border-radius: 18px; overflow: hidden; box-shadow: var(--shadow); }
+        .group + .group { margin-top: 12px; }
 
         .row {
             display: flex;
@@ -345,7 +349,9 @@
             cursor: pointer;
         }
 
-        select {
+        a.link-btn { text-decoration: none; }
+
+        select, input[type="date"] {
             font: inherit;
             font-size: 1rem;
             color: var(--text);
@@ -355,6 +361,8 @@
             padding: 8px 10px;
             max-width: 190px;
         }
+
+        input[type="date"] { min-height: 40px; }
 
         /* Switch */
         .switch { position: relative; width: 52px; height: 32px; flex-shrink: 0; }
@@ -416,6 +424,11 @@
         <div id="pay-container"></div>
     </div>
 
+    <div id="vacation-section">
+        <div class="section-title">Semester</div>
+        <div id="vacation-container"></div>
+    </div>
+
     <div class="section-title" id="holiday-header">Lediga dagar</div>
     <div id="holidays-container"></div>
     <div class="legend">
@@ -472,6 +485,44 @@
             </div>
         </div>
 
+        <div class="section-title">Semester</div>
+        <div class="group">
+            <div class="row">
+                <span class="row-label">Vintersemester</span>
+                <label class="switch"><input type="checkbox" id="set-vac-winter-on"><span class="slider"></span></label>
+            </div>
+            <div class="row" id="row-vac-winter-start">
+                <span class="row-label">Startdatum</span>
+                <input type="date" id="set-vac-winter-start">
+            </div>
+            <div class="row" id="row-vac-winter-end">
+                <span class="row-label">Slutdatum</span>
+                <input type="date" id="set-vac-winter-end">
+            </div>
+            <div class="row" id="row-vac-winter-icon">
+                <span class="row-label">Ikon</span>
+                <select id="set-vac-winter-icon"></select>
+            </div>
+        </div>
+        <div class="group">
+            <div class="row">
+                <span class="row-label">Sommarsemester</span>
+                <label class="switch"><input type="checkbox" id="set-vac-summer-on"><span class="slider"></span></label>
+            </div>
+            <div class="row" id="row-vac-summer-start">
+                <span class="row-label">Startdatum</span>
+                <input type="date" id="set-vac-summer-start">
+            </div>
+            <div class="row" id="row-vac-summer-end">
+                <span class="row-label">Slutdatum</span>
+                <input type="date" id="set-vac-summer-end">
+            </div>
+            <div class="row" id="row-vac-summer-icon">
+                <span class="row-label">Ikon</span>
+                <select id="set-vac-summer-icon"></select>
+            </div>
+        </div>
+
         <div class="section-title">Lediga dagar</div>
         <div class="group">
             <div class="row">
@@ -520,6 +571,14 @@
             </div>
         </div>
 
+        <div class="section-title">Stöd appen</div>
+        <div class="group">
+            <div class="row">
+                <span class="row-label">Gillar du appen?</span>
+                <a class="link-btn" href="https://ko-fi.com/markusbjorklund" target="_blank" rel="noopener">Bjud på en kaffe ☕</a>
+            </div>
+        </div>
+
         <div class="credit">Av <a href="https://markusbjorklund.com" target="_blank" rel="noopener">Markus Björklund</a></div>
     </div>
 </div>
@@ -547,16 +606,42 @@
         newYearsEve: false,
         easterEve: false,
         showWeek: true,
-        theme: 'system'          // system | dark | light
+        theme: 'system',         // system | dark | light
+        vacations: {
+            winter: { on: true, start: '', end: '', icon: '❄️' },
+            summer: { on: true, start: '', end: '', icon: '🏖️' }
+        }
     };
+
+    // Semestrar som finns, och ikonerna man kan välja bland
+    const VACATIONS = [
+        { key: 'winter', name: 'Vintersemester', def: 'vintersemestern' },
+        { key: 'summer', name: 'Sommarsemester', def: 'sommarsemestern' }
+    ];
+    const VACATION_ICONS = [
+        ['❄️', 'Snöflinga'], ['⛷️', 'Skidåkare'], ['🎿', 'Skidor'], ['🌴', 'Palm'], ['☀️', 'Sol'],
+        ['🏖️', 'Strand'], ['🧳', 'Resväska'], ['✈️', 'Flygplan'], ['🏠', 'Hemma']
+    ];
 
     function loadSettings() {
         try {
             const raw = localStorage.getItem(STORAGE_KEY);
-            return Object.assign({}, DEFAULTS, raw ? JSON.parse(raw) : {});
+            return withDefaults(raw ? JSON.parse(raw) : {});
         } catch (e) {
-            return Object.assign({}, DEFAULTS);
+            return withDefaults({});
         }
+    }
+
+    // Fyller i det som saknas i sparade inställningar (även inuti semestrarna)
+    function withDefaults(saved) {
+        if (!saved || typeof saved !== 'object') saved = {};
+        const s = Object.assign({}, DEFAULTS, saved);
+        const savedVac = saved.vacations && typeof saved.vacations === 'object' ? saved.vacations : {};
+        s.vacations = {};
+        for (const k of Object.keys(DEFAULTS.vacations)) {
+            s.vacations[k] = Object.assign({}, DEFAULTS.vacations[k], savedVac[k]);
+        }
+        return s;
     }
 
     function saveSettings() {
@@ -732,6 +817,67 @@
             </div>`;
     }
 
+    // Datum som text (ÅÅÅÅ-MM-DD) till lokalt datum, annars null
+    function parseDay(str) {
+        const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(str || '');
+        if (!m) return null;
+        const d = new Date(+m[1], +m[2] - 1, +m[3]);
+        return d.getMonth() === +m[2] - 1 ? d : null;
+    }
+
+    function renderVacations() {
+        const isCurrentMonth = viewYear === today.getFullYear() && viewMonth === today.getMonth();
+        const cards = [];
+
+        if (isCurrentMonth) {
+            VACATIONS.forEach(v => {
+                const cfg = settings.vacations[v.key];
+                if (!cfg.on) return;
+                const start = parseDay(cfg.start);
+                if (!start) return;
+                let end = parseDay(cfg.end);
+                if (!end || end < start) end = start;
+
+                const toStart = daysUntil(start);
+                const toEnd = daysUntil(end);
+                if (toEnd < 0) return;   // semestern är slut
+
+                let big, text, dateLine;
+                if (toStart > 0) {
+                    big = toStart;
+                    text = `${unit(toStart)} till ${v.def}`;
+                    dateLine = end > start ? `${fullDate(start)} – ${fullDate(end)}` : fullDate(start);
+                } else if (toStart === 0) {
+                    big = "Idag";
+                    text = `börjar ${v.def}! 🎉`;
+                    dateLine = end > start ? `till och med ${fullDate(end)}` : fullDate(start);
+                } else if (toEnd === 0) {
+                    big = "Idag";
+                    text = `är sista dagen av ${v.def}`;
+                    dateLine = fullDate(end);
+                } else {
+                    big = toEnd;
+                    text = `${unit(toEnd)} kvar av ${v.def}`;
+                    dateLine = `till och med ${fullDate(end)}`;
+                }
+                const icon = VACATION_ICONS.some(i => i[0] === cfg.icon) ? cfg.icon : DEFAULTS.vacations[v.key].icon;
+                cards.push({ start, html: `
+                    <div class="card vacation-card">
+                        <div class="icon-box">${icon}</div>
+                        <div class="info-box">
+                            <span class="days-count">${big}</span>
+                            <span class="label-text">${text}</span>
+                            <span class="date-line">${dateLine}</span>
+                        </div>
+                    </div>` });
+            });
+        }
+
+        cards.sort((a, b) => a.start - b.start);
+        document.getElementById('vacation-section').style.display = cards.length ? "block" : "none";
+        document.getElementById('vacation-container').innerHTML = cards.map(c => c.html).join("");
+    }
+
     function renderHolidays() {
         document.getElementById('holiday-header').innerText = `Lediga dagar i ${months[viewMonth]}`;
 
@@ -776,6 +922,7 @@
     function render() {
         renderHeader();
         renderPay();
+        renderVacations();
         renderHolidays();
         renderNav();
     }
@@ -807,6 +954,21 @@
         });
         document.getElementById('set-payDay').disabled = !settings.showPay;
         document.getElementById('set-weekendRule').disabled = !settings.showPay;
+
+        // Semestrar: värden, och gråa ut fälten när semestern är avstängd
+        VACATIONS.forEach(v => {
+            const cfg = settings.vacations[v.key];
+            const id = `set-vac-${v.key}`;
+            document.getElementById(`${id}-on`).checked = cfg.on;
+            document.getElementById(`${id}-start`).value = cfg.start || '';
+            document.getElementById(`${id}-end`).value = cfg.end || '';
+            document.getElementById(`${id}-end`).min = cfg.start || '';
+            document.getElementById(`${id}-icon`).value = cfg.icon;
+            ['start', 'end', 'icon'].forEach(f => {
+                document.getElementById(`row-vac-${v.key}-${f}`).classList.toggle('disabled', !cfg.on);
+                document.getElementById(`${id}-${f}`).disabled = !cfg.on;
+            });
+        });
     }
 
     function changed() {
@@ -1074,6 +1236,31 @@
         bindCheckbox('set-newYearsEve', 'newYearsEve');
         bindCheckbox('set-easterEve', 'easterEve');
         bindCheckbox('set-showWeek', 'showWeek');
+
+        VACATIONS.forEach(v => {
+            const id = `set-vac-${v.key}`;
+            const iconSelect = document.getElementById(`${id}-icon`);
+            VACATION_ICONS.forEach(([emoji, label]) => {
+                const o = document.createElement('option');
+                o.value = emoji;
+                o.textContent = `${emoji} ${label}`;
+                iconSelect.appendChild(o);
+            });
+            document.getElementById(`${id}-on`).addEventListener('change', e => {
+                settings.vacations[v.key].on = e.target.checked;
+                changed();
+            });
+            ['start', 'end'].forEach(f => {
+                document.getElementById(`${id}-${f}`).addEventListener('change', e => {
+                    settings.vacations[v.key][f] = e.target.value;
+                    changed();
+                });
+            });
+            iconSelect.addEventListener('change', e => {
+                settings.vacations[v.key].icon = e.target.value;
+                changed();
+            });
+        });
 
         daySelect.addEventListener('change', e => {
             settings.payDay = parseInt(e.target.value, 10);
