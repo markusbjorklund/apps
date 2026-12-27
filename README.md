@@ -25,7 +25,7 @@ Arbetssätt:
 
 1. Byt till dev och gör ändringarna där: `git checkout dev`
 2. Pusha: `git push`. Efter någon minut finns ändringen på dev-adressen.
-3. Testa på telefonen. Dev-appen heter **Paycal DEV** och kan vara installerad vid sidan av den riktiga. Den har egna inställningar och egen cache, och versionen slutar på `-dev`.
+3. Testa på telefonen. Dev-appen heter **Paycal DEV** och kan vara installerad vid sidan av den riktiga. Den har egna inställningar och egen cache, och versionen slutar på `-dev`. Uppe till vänster syns en orange **DEV**-markering, så att du inte blandar ihop dem.
 4. När det fungerar, gå live: `git checkout main`, `git merge dev`, `git push`.
 5. Håll dev i fas med main: `git checkout dev`, `git merge main`, `git push`.
 

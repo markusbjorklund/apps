@@ -103,9 +103,15 @@ jobs:
               if dev:
                   noindex = lambda t: re.sub(r'(<head[^>]*>)', r'\1\n    <meta name="robots" content="noindex">', t, count=1)
                   title = lambda t: re.sub(r'<title>(.*?)</title>', r'<title>\1 DEV</title>', t, count=1)
+                  badge_html = ('<div style="position:fixed;top:calc(env(safe-area-inset-top,0px) + 8px);left:12px;'
+                                'z-index:9999;pointer-events:none;background:#f0b040;color:#1a1a1a;'
+                                'font:700 12px/1 -apple-system,Segoe UI,Roboto,sans-serif;letter-spacing:.08em;'
+                                'padding:5px 9px;border-radius:999px;box-shadow:0 1px 4px rgba(0,0,0,.4)">DEV</div>')
+                  badge = lambda t: t.replace('</body>', badge_html + '\n</body>', 1) if '</body>' in t else t + badge_html
+                  mark = lambda t: badge(title(noindex(t)))
                   start = os.path.join(out, 'index.html')
                   if os.path.isfile(start):
-                      edit(start, lambda t: title(noindex(t)))
+                      edit(start, mark)
                   for d in app_dirs(out):
                       base = os.path.join(out, d)
                       if not os.path.isfile(os.path.join(base, 'version.json')):
@@ -123,7 +129,7 @@ jobs:
                           edit(p, lambda t: re.sub(pat, r"const APP = 'dev-\1'", t, count=1))
                       entry = os.path.join(base, 'app.html')
                       if os.path.isfile(entry):
-                          edit(entry, lambda t: title(noindex(t)))
+                          edit(entry, mark)
                       mpath = os.path.join(base, 'manifest.webmanifest')
                       if os.path.isfile(mpath):
                           m = read_json(mpath)
