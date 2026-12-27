@@ -1,6 +1,6 @@
 {
   "name": "Paycal",
-  "description": "Dagar till lön och helgdagar i Finland. Löningsdagen anpassas efter helger, och du kan bläddra mellan månader. Fungerar offline.",
+  "description": "Dagar till lön, semester och helgdagar i Finland. Löningsdagen anpassas efter helger. Fungerar offline.",
   "entry": "app.html",
   "icon": "icons/icon-192.png"
 }
