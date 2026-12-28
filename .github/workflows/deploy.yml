@@ -87,14 +87,25 @@ jobs:
                   vfile = os.path.join(out, d, 'version.json')
                   if not os.path.isfile(vfile):
                       continue
-                  # version.json ingår inte i jämförelsen, eftersom den skrivs om här
-                  sha = git(src, 'log', '-1', '--format=%h', '--', d, f':(exclude){d}/version.json')
+                  # version.json räknas inte, eftersom den skrivs om här. app.json räknas inte heller:
+                  # den används bara av startsidan, så en ny beskrivning ska inte ge en uppdateringsbanner
+                  sha = git(src, 'log', '-1', '--format=%h', '--', d, f':(exclude){d}/version.json',
+                            f':(exclude){d}/app.json')
                   if not sha:
                       sha = git(src, 'rev-parse', '--short', 'HEAD')
                   day = git(src, 'log', '-1', '--date=format-local:%Y.%m.%d', '--format=%cd', sha)
                   iso = git(src, 'log', '-1', '--date=format-local:%Y-%m-%d', '--format=%cd', sha)
                   version = f"{day}-{sha}" + ('-dev' if dev else '')
-                  write_json(vfile, {'version': version, 'date': iso})
+                  # "Vad är nytt": första raden i de senaste commit-meddelandena som ändrat appen.
+                  # Appen visar dem i uppdateringsbannern och under Om appen.
+                  log = git(src, 'log', '-20', '--no-merges', '--date=format-local:%Y.%m.%d',
+                            '--format=%cd-%h%x1f%s', '--', d, f':(exclude){d}/version.json',
+                            f':(exclude){d}/app.json')
+                  changes = []
+                  for line in log.splitlines():
+                      ver, _, text = line.partition('\x1f')
+                      changes.append({'version': ver + ('-dev' if dev else ''), 'text': text.strip()})
+                  write_json(vfile, {'version': version, 'date': iso, 'changes': changes})
                   print(f"[{label}] {d} -> {version}")
 
               # 2. Dev-bygget får egen identitet så att det inte krockar med live.

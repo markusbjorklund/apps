@@ -94,6 +94,9 @@
 
         .update-banner { bottom: calc(20px + env(safe-area-inset-bottom, 0px)); background: var(--primary); color: #fff; }
         .update-banner button { background: #fff; color: #0a4a99; }
+        #update-news { display: block; margin-top: 3px; font-size: 0.85rem; font-weight: 400; line-height: 1.35; white-space: pre-line; overflow-wrap: anywhere; }
+        #update-news:empty { display: none; }
+        .news-text { flex: 1; min-width: 0; margin-left: 16px; text-align: right; overflow-wrap: anywhere; }
 
         .install-banner {
             top: calc(12px + env(safe-area-inset-top, 0px));
@@ -152,7 +155,7 @@
 </div>
 
 <div class="banner update-banner" id="update-banner">
-    <span>Ny version finns</span>
+    <span>Ny version finns<small id="update-news"></small></span>
     <button id="update-btn">Uppdatera</button>
 </div>
 
@@ -166,6 +169,10 @@
             <div class="row">
                 <span>Version</span>
                 <span class="row-value" id="version-text">--</span>
+            </div>
+            <div class="row" id="row-news" style="display:none">
+                <span class="row-label">Senast nytt</span>
+                <span class="row-value news-text" id="news-text"></span>
             </div>
             <div class="row">
                 <span class="row-value" id="update-status">&nbsp;</span>
@@ -212,10 +219,29 @@
     let updateListenerAdded = false;
     let installedVersion = null;
     let latestVersion = null;
+    let changes = [];   // commit-texter från version.json, nyast först
 
     function setVersionText(v) {
         installedVersion = v || null;
         document.getElementById('version-text').innerText = v || "okänd";
+        renderChanges();
+    }
+
+    // "Vad är nytt": texterna kommer från commit-meddelandena (se deploy.yml)
+    function renderChanges() {
+        const at = changes.findIndex(c => c.version === installedVersion);
+
+        // Bannern: allt som är nyare än den installerade versionen, högst tre rader.
+        // Okänd installerad version: visa bara den senaste ändringen.
+        const news = at === -1 ? changes.slice(0, 1) : changes.slice(0, at);
+        const lines = news.slice(0, 3).map(c => c.text);
+        if (news.length > 3) lines.push(`och ${news.length - 3} till`);
+        document.getElementById('update-news').textContent = lines.join('\n');
+
+        // Om appen: vad som var nytt i versionen som körs
+        const current = at === -1 ? '' : changes[at].text;
+        document.getElementById('news-text').textContent = current;
+        document.getElementById('row-news').style.display = current ? 'flex' : 'none';
     }
 
     function showUpdateBanner(worker) {
@@ -227,7 +253,11 @@
     function fetchLatestVersion() {
         return fetch('version.json', { cache: 'no-store' })
             .then(r => r.json())
-            .then(v => v.version);
+            .then(v => {
+                changes = Array.isArray(v.changes) ? v.changes.filter(c => c && c.version && c.text) : [];
+                renderChanges();
+                return v.version;
+            });
     }
 
     // Bevaka en ny service worker och visa bannern när den är installerad och väntar

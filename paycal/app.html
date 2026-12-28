@@ -214,6 +214,10 @@
 
         .update-banner.show { display: flex; }
 
+        #update-news { display: block; margin-top: 3px; font-size: 0.85rem; font-weight: 400; line-height: 1.35; white-space: pre-line; overflow-wrap: anywhere; }
+        #update-news:empty { display: none; }
+        .news-text { flex: 1; min-width: 0; margin-left: 16px; text-align: right; overflow-wrap: anywhere; }
+
         .update-banner button {
             border: none;
             background: #fff;
@@ -446,7 +450,7 @@
 </div>
 
 <div class="update-banner" id="update-banner">
-    <span>Ny version finns</span>
+    <span>Ny version finns<small id="update-news"></small></span>
     <button id="update-btn">Uppdatera</button>
 </div>
 
@@ -561,6 +565,10 @@
                 <span class="row-label">Version</span>
                 <span class="row-value" id="version-text">--</span>
             </div>
+            <div class="row" id="row-news" style="display:none">
+                <span class="row-label">Senast nytt</span>
+                <span class="row-value news-text" id="news-text"></span>
+            </div>
             <div class="row">
                 <span class="row-value" id="update-status">&nbsp;</span>
                 <button class="link-btn" id="check-update">Sök uppdatering</button>
@@ -588,8 +596,12 @@
     const weekdays = ["söndag", "måndag", "tisdag", "onsdag", "torsdag", "fredag", "lördag"];
     const DAY = 1000 * 60 * 60 * 24;
 
-    const now = new Date();
-    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    function startOfToday() {
+        const now = new Date();
+        return new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    }
+
+    let today = startOfToday();   // uppdateras av refreshToday() när dygnet byts
 
     // Månaden som visas just nu
     let viewYear = today.getFullYear();
@@ -758,8 +770,9 @@
     // Den n:te kommande löningsdagen (0 = nästa, 1 = den efter den, ...)
     function upcomingPayDate(n) {
         const y = today.getFullYear();
-        let m = today.getMonth();
-        if (payDateFor(y, m) < today) m++;
+        // Börja en månad bakåt: förra månadens lön kan ha flyttats fram till den här månaden
+        let m = today.getMonth() - 1;
+        while (payDateFor(y, m) < today) m++;
         return payDateFor(y, m + n);
     }
 
@@ -927,6 +940,19 @@
         renderNav();
     }
 
+    // Nytt dygn medan appen varit öppen eller legat i bakgrunden: räkna om allt
+    function refreshToday() {
+        const current = startOfToday();
+        if (current.getTime() === today.getTime()) return;
+        const followsToday = viewYear === today.getFullYear() && viewMonth === today.getMonth();
+        today = current;
+        if (followsToday) {
+            viewYear = today.getFullYear();
+            viewMonth = today.getMonth();
+        }
+        render();
+    }
+
     function changeMonth(delta) {
         viewMonth += delta;
         if (viewMonth < 0) { viewMonth = 11; viewYear--; }
@@ -1005,10 +1031,29 @@
     let updateListenerAdded = false;
     let installedVersion = null;
     let latestVersion = null;
+    let changes = [];   // commit-texter från version.json, nyast först
 
     function setVersionText(v) {
         installedVersion = v || null;
         document.getElementById('version-text').innerText = v || "okänd";
+        renderChanges();
+    }
+
+    // "Vad är nytt": texterna kommer från commit-meddelandena (se deploy.yml)
+    function renderChanges() {
+        const at = changes.findIndex(c => c.version === installedVersion);
+
+        // Bannern: allt som är nyare än den installerade versionen, högst tre rader.
+        // Okänd installerad version: visa bara den senaste ändringen.
+        const news = at === -1 ? changes.slice(0, 1) : changes.slice(0, at);
+        const lines = news.slice(0, 3).map(c => c.text);
+        if (news.length > 3) lines.push(`och ${news.length - 3} till`);
+        document.getElementById('update-news').textContent = lines.join('\n');
+
+        // Om appen: vad som var nytt i versionen som körs
+        const current = at === -1 ? '' : changes[at].text;
+        document.getElementById('news-text').textContent = current;
+        document.getElementById('row-news').style.display = current ? 'flex' : 'none';
     }
 
     function showUpdateBanner(worker) {
@@ -1020,7 +1065,11 @@
     function fetchLatestVersion() {
         return fetch('version.json', { cache: 'no-store' })
             .then(r => r.json())
-            .then(v => v.version);
+            .then(v => {
+                changes = Array.isArray(v.changes) ? v.changes.filter(c => c && c.version && c.text) : [];
+                renderChanges();
+                return v.version;
+            });
     }
 
     // Bevaka en ny service worker och visa bannern när den är installerad och väntar
@@ -1283,6 +1332,13 @@
             else window.location.reload();
         });
         document.getElementById('check-update').addEventListener('click', checkForUpdate);
+
+        // Kolla om dygnet bytts: när appen väcks, och varje minut medan den är öppen
+        document.addEventListener('visibilitychange', () => {
+            if (!document.hidden) refreshToday();
+        });
+        window.addEventListener('pageshow', refreshToday);
+        setInterval(refreshToday, 60 * 1000);
 
         applyTheme();
         syncSettingsUI();

@@ -39,6 +39,7 @@ Bra att veta:
 ## Så fungerar det
 
 - Versionen skapas automatiskt vid varje push (datum + commit-id) och skrivs bara i bygget. Rör inte `version.json` för hand.
+- **Commit-texten är "vad är nytt".** Första raden i varje commit som ändrar en app visas för användarna i uppdateringsbannern och under Om appen. Skriv den så att den går att läsa för alla. Ändringar i bara `app.json` ger varken ny version eller banner.
 - Mappar som börjar med `_` publiceras men listas inte på startsidan.
 - Appens adress är `.../<mapp>/app.html`. Lägg till den på hemskärmen från just den adressen.
 - Är `app.json` fel (saknar namn eller pekar på en fil som inte finns) misslyckas publiceringen med ett tydligt felmeddelande under fliken Actions.
