@@ -850,14 +850,11 @@
 
     function renderPay() {
         const section = document.getElementById('pay-section');
-        // Antal månader framåt från idag (0 = aktuell månad, negativt = tidigare)
-        const monthsAhead = (viewYear - today.getFullYear()) * 12 + viewMonth - today.getMonth();
-        const visible = settings.showPay && monthsAhead >= 0;
-        section.style.display = visible ? "block" : "none";
-        if (!visible) return;
+        section.style.display = settings.showPay ? "block" : "none";
+        if (!settings.showPay) return;
 
-        // Aktuell månad visar nästa lön, nästa månad den därefter, och så vidare
-        const payDate = upcomingPayDate(monthsAhead);
+        // Alltid nästa lön räknat från idag, oavsett vilken månad man har bläddrat till
+        const payDate = upcomingPayDate(0);
         const diffPay = daysUntil(payDate);
         const pay = diffPay === 0
             ? { big: "Idag", text: "är det lön! 🎉" }
