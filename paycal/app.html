@@ -65,9 +65,12 @@
 
         body.no-scroll { overflow: hidden; }
 
-        /* Månadens innehåll glider åt sidan, så inget får ge sidledsrullning */
-        html { overflow-x: hidden; overflow-x: clip; }
+        /* Månadens innehåll glider åt sidan. Ramen går ut till skärmkanten och klipper det som är utanför */
         body { touch-action: pan-y pinch-zoom; }
+        .month-frame { margin: -30px -20px 0; padding: 0 20px; overflow-x: clip; }
+        /* pointer-events: korten byts ut när månaden ritas om, så fingret ska träffa ramen i stället */
+        #month-page { position: relative; display: flow-root; pointer-events: none; }
+        .month-ghost { position: absolute; top: 0; width: 100%; display: flow-root; }
 
         .container { width: 100%; max-width: 450px; }
 
@@ -428,7 +431,7 @@
     </header>
 
     <!-- Det som byts när man bläddrar mellan månader (toppen och knapparna står still) -->
-    <main id="month-page">
+    <main class="month-frame"><div id="month-page">
     <div id="pay-section">
         <div class="section-title">Ekonomi</div>
         <div id="pay-container"></div>
@@ -445,7 +448,7 @@
         <span class="dot" style="background:var(--accent); margin-left:0"></span>Helgdag
         <span class="dot" style="background:var(--eve)"></span>Ledig dag
     </div>
-    </main>
+    </div></main>
 </div>
 
 <div class="install-banner" id="install-banner">
@@ -1033,40 +1036,75 @@
     }
 
     // ---------- Bläddra mellan månader med svep ----------
-    const SLIDE_MS = 170;       // tid ut, och lika lång tid in
+    const SLIDE_MS = 380;       // hur länge en glidning tar
     let finishSlide = null;     // avslutar en pågående glidning direkt (vid snabba tryck och svep)
 
     function setPage(x, ms) {
         const page = document.getElementById('month-page');
-        page.style.transition = ms ? `transform ${ms}ms ease-out, opacity ${ms}ms ease-out` : 'none';
+        page.style.transition = ms ? `transform ${ms}ms cubic-bezier(0.25, 0.7, 0.3, 1)` : 'none';
         page.style.transform = x ? `translateX(${x}px)` : '';
-        page.style.opacity = x ? Math.max(0, 1 - Math.abs(x) / window.innerWidth) : '';
     }
 
-    // Glid ut den gamla månaden, byt, och glid in den nya från andra sidan
+    // Avståndet mellan två månader: sidans bredd plus marginalen på båda sidor
+    function pageStep() {
+        return document.getElementById('month-page').offsetWidth + 40;
+    }
+
+    // Lägg grannmånaden bredvid den aktuella, så att den följer med i svepet.
+    // Den ritas i en kopia som ligger först i dokumentet, eftersom getElementById då hittar kopian.
+    function addNeighbour(delta) {
+        const page = document.getElementById('month-page');
+        if (page.querySelector(`.month-ghost[data-delta="${delta}"]`)) return;
+
+        const ghost = page.cloneNode(true);
+        ghost.querySelectorAll('.month-ghost').forEach(g => g.remove());
+        ghost.className = 'month-ghost';
+        ghost.dataset.delta = delta;
+        ghost.setAttribute('aria-hidden', 'true');
+        ghost.style.cssText = `left: ${delta * pageStep()}px`;
+        page.before(ghost);
+
+        const year = viewYear, month = viewMonth;
+        changeMonth(delta);
+        viewYear = year;
+        viewMonth = month;
+        renderNav();
+
+        ghost.removeAttribute('id');
+        ghost.querySelectorAll('[id]').forEach(el => el.removeAttribute('id'));
+        page.append(ghost);
+    }
+
+    function clearNeighbours() {
+        document.querySelectorAll('.month-ghost').forEach(g => g.remove());
+    }
+
+    // Avsluta glidningen: delta är månaden man landar på (0 = tillbaka till samma)
+    function settle(delta) {
+        const done = () => {
+            clearTimeout(timer);
+            finishSlide = null;
+            clearNeighbours();
+            if (delta) changeMonth(delta);
+            setPage(0, 0);
+        };
+        const timer = setTimeout(done, SLIDE_MS);
+        finishSlide = done;
+        setPage(-delta * pageStep(), SLIDE_MS);
+    }
+
+    // Glid till nästa eller förra månaden, sida vid sida
     function slideMonth(delta) {
         if (finishSlide) finishSlide();
         if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            clearNeighbours();
             setPage(0, 0);
             changeMonth(delta);
             return;
         }
-
-        const width = window.innerWidth;
-        let timer = null;
-        let changed = false;
-        const swap = () => { changed = true; changeMonth(delta); };
-        const done = () => { clearTimeout(timer); finishSlide = null; setPage(0, 0); };
-        finishSlide = () => { if (!changed) swap(); done(); };
-
-        setPage(-delta * width, SLIDE_MS);
-        timer = setTimeout(() => {
-            swap();
-            setPage(delta * width, 0);
-            document.getElementById('month-page').getBoundingClientRect();   // rita startläget först
-            setPage(0, SLIDE_MS);
-            timer = setTimeout(done, SLIDE_MS);
-        }, SLIDE_MS);
+        addNeighbour(delta);
+        document.getElementById('month-page').getBoundingClientRect();   // rita startläget först
+        settle(delta);
     }
 
     function setupSwipe() {
@@ -1074,7 +1112,7 @@
         let start = null;       // { x, y, time, horizontal }
 
         document.addEventListener('touchstart', e => {
-            if (start && start.horizontal) setPage(0, SLIDE_MS);   // ett finger till avbryter svepet
+            if (start && start.horizontal) settle(0);   // ett finger till avbryter svepet
             start = null;
             if (e.touches.length !== 1) return;
             if (e.target.closest('nav, #overlay, .update-banner, .install-banner')) return;
@@ -1094,6 +1132,7 @@
                 if (finishSlide) finishSlide();
             }
             if (e.cancelable) e.preventDefault();
+            if (dx) addNeighbour(dx < 0 ? 1 : -1);
             setPage(dx, 0);
         }, { passive: false });
 
@@ -1105,11 +1144,11 @@
             const dx = e.changedTouches[0].clientX - x;
             const quick = Math.abs(dx) > 30 && Math.abs(dx) / (Date.now() - time) > 0.4;
             if (quick || Math.abs(dx) > window.innerWidth * 0.25) slideMonth(dx < 0 ? 1 : -1);
-            else setPage(0, SLIDE_MS);
+            else settle(0);
         });
 
         document.addEventListener('touchcancel', () => {
-            if (start && start.horizontal) setPage(0, SLIDE_MS);
+            if (start && start.horizontal) settle(0);
             start = null;
         });
     }
