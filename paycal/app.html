@@ -112,6 +112,10 @@
             padding-bottom: 8px;
         }
 
+        /* Utan rubriker: korten ligger som en helhet, med samma mellanrum överallt */
+        .no-headings .month-frame { margin-top: 0; }
+        .no-headings .month-frame .section-title { display: none; }
+
         .card {
             background: var(--card);
             border-radius: 24px;
@@ -583,6 +587,10 @@
                 <label class="switch"><input type="checkbox" id="set-showWeek"><span class="slider"></span></label>
             </div>
             <div class="row">
+                <span class="row-label">Visa rubriker</span>
+                <label class="switch"><input type="checkbox" id="set-showHeadings"><span class="slider"></span></label>
+            </div>
+            <div class="row">
                 <span class="row-label">Tema</span>
                 <div class="segmented" id="set-theme">
                     <button data-theme-val="system">System</button>
@@ -651,6 +659,7 @@
         newYearsEve: false,
         easterEve: false,
         showWeek: true,
+        showHeadings: true,
         theme: 'system',         // system | dark | light
         vacations: {
             winter: { on: true, start: '', end: '', icon: '❄️' },
@@ -878,10 +887,11 @@
     }
 
     function renderVacations() {
-        const isCurrentMonth = viewYear === today.getFullYear() && viewMonth === today.getMonth();
+        // Korten följer med framåt, till och med månaden då semestern slutar. Tidigare månader visar inga.
+        const viewed = viewYear * 12 + viewMonth;
         const cards = [];
 
-        if (isCurrentMonth) {
+        if (viewed >= today.getFullYear() * 12 + today.getMonth()) {
             VACATIONS.forEach(v => {
                 const cfg = settings.vacations[v.key];
                 if (!cfg.on) return;
@@ -893,6 +903,7 @@
                 const toStart = daysUntil(start);
                 const toEnd = daysUntil(end);
                 if (toEnd < 0) return;   // semestern är slut
+                if (viewed > end.getFullYear() * 12 + end.getMonth()) return;   // slut före månaden man tittar på
 
                 // Eget namn visas som det är skrivet
                 const def = (v.custom && escapeHtml(String(cfg.name || '').trim())) || v.def;
@@ -978,6 +989,7 @@
     }
 
     function render() {
+        document.documentElement.classList.toggle('no-headings', !settings.showHeadings);
         renderHeader();
         renderPay();
         renderVacations();
@@ -1014,6 +1026,7 @@
         document.getElementById('set-newYearsEve').checked = settings.newYearsEve;
         document.getElementById('set-easterEve').checked = settings.easterEve;
         document.getElementById('set-showWeek').checked = settings.showWeek;
+        document.getElementById('set-showHeadings').checked = settings.showHeadings;
 
         document.querySelectorAll('#set-theme button').forEach(b => {
             b.classList.toggle('active', b.dataset.themeVal === settings.theme);
@@ -1484,6 +1497,7 @@
         bindCheckbox('set-newYearsEve', 'newYearsEve');
         bindCheckbox('set-easterEve', 'easterEve');
         bindCheckbox('set-showWeek', 'showWeek');
+        bindCheckbox('set-showHeadings', 'showHeadings');
 
         VACATIONS.forEach(v => {
             const id = `set-vac-${v.key}`;
