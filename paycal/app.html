@@ -70,8 +70,6 @@
         .month-frame { margin: -30px -20px 0; padding: 0 20px; overflow-x: clip; }
         /* pointer-events: korten byts ut när månaden ritas om, så fingret ska träffa ramen i stället */
         #month-page { position: relative; display: flow-root; pointer-events: none; }
-        /* Månaden man sveper bort tonas ned, den nya bredvid är helt tydlig (se setPage) */
-        #month-page > :not(.month-ghost) { opacity: var(--fade, 1); transition: opacity var(--slide, 0ms); }
         .month-ghost { position: absolute; top: 0; width: 100%; display: flow-root; }
 
         .container { width: 100%; max-width: 450px; }
@@ -433,7 +431,7 @@
     </header>
 
     <!-- Det som byts när man bläddrar mellan månader (toppen och knapparna står still) -->
-    <main class="month-frame"><div id="month-page">
+    <main class="month-frame"><div id="month-page"><div id="month-current">
     <div id="pay-section">
         <div class="section-title">Ekonomi</div>
         <div id="pay-container"></div>
@@ -450,7 +448,7 @@
         <span class="dot" style="background:var(--accent); margin-left:0"></span>Helgdag
         <span class="dot" style="background:var(--eve)"></span>Ledig dag
     </div>
-    </div></main>
+    </div></div></main>
 </div>
 
 <div class="install-banner" id="install-banner">
@@ -1040,15 +1038,19 @@
     // ---------- Bläddra mellan månader med svep ----------
     const SLIDE_MS = 600;       // hur länge en glidning tar
     const SLIDE_CURVE = 'cubic-bezier(0.35, 0.45, 0.25, 1)';   // lugn start och mjuk inbromsning
-    const FADE = 0.75;          // hur mycket månaden tonas ned när den är helt bortsvept (0 = inte alls)
+    const FADE = 0.85;          // hur mycket månaden tonas ned när den är helt bortsvept (0 = inte alls)
     let finishSlide = null;     // avslutar en pågående glidning direkt (vid snabba tryck och svep)
 
     function setPage(x, ms) {
         const page = document.getElementById('month-page');
         page.style.transition = ms ? `transform ${ms}ms ${SLIDE_CURVE}` : 'none';
         page.style.transform = x ? `translateX(${x}px)` : '';
-        page.style.setProperty('--slide', `${ms}ms ${SLIDE_CURVE}`);
-        page.style.setProperty('--fade', 1 - FADE * Math.min(1, Math.abs(x) / pageStep()));
+
+        // Månaden man sveper bort tonas ned, den nya bredvid är helt tydlig
+        const current = document.getElementById('month-current');
+        const away = Math.min(1, 1.5 * Math.abs(x) / pageStep());   // full nedtoning efter två tredjedelar
+        current.style.transition = ms ? `opacity ${ms}ms ${SLIDE_CURVE}` : 'none';
+        current.style.opacity = x ? 1 - FADE * away : '';
     }
 
     // Avståndet mellan två månader: sidans bredd plus marginalen på båda sidor
@@ -1065,6 +1067,7 @@
         const ghost = page.cloneNode(true);
         ghost.querySelectorAll('.month-ghost').forEach(g => g.remove());
         ghost.className = 'month-ghost';
+        ghost.querySelector('#month-current').style.cssText = '';
         ghost.dataset.delta = delta;
         ghost.setAttribute('aria-hidden', 'true');
         ghost.style.cssText = `left: ${delta * pageStep()}px`;
@@ -1099,10 +1102,12 @@
         setPage(-delta * pageStep(), SLIDE_MS);
     }
 
-    // Glid till nästa eller förra månaden, sida vid sida
-    function slideMonth(delta) {
+    // Glid till nästa eller förra månaden, sida vid sida.
+    // Med "Minska rörelse" på telefonen byter knapparna direkt, men ett svep glider alltid klart
+    // eftersom det fortsätter fingrets egen rörelse.
+    function slideMonth(delta, swiped) {
         if (finishSlide) finishSlide();
-        if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        if (!swiped && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
             clearNeighbours();
             setPage(0, 0);
             changeMonth(delta);
@@ -1149,7 +1154,7 @@
             if (!horizontal) return;
             const dx = e.changedTouches[0].clientX - x;
             const quick = Math.abs(dx) > 30 && Math.abs(dx) / (Date.now() - time) > 0.4;
-            if (quick || Math.abs(dx) > window.innerWidth * 0.25) slideMonth(dx < 0 ? 1 : -1);
+            if (quick || Math.abs(dx) > window.innerWidth * 0.25) slideMonth(dx < 0 ? 1 : -1, true);
             else settle(0);
         });
 
