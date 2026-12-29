@@ -70,6 +70,8 @@
         .month-frame { margin: -30px -20px 0; padding: 0 20px; overflow-x: clip; }
         /* pointer-events: korten byts ut när månaden ritas om, så fingret ska träffa ramen i stället */
         #month-page { position: relative; display: flow-root; pointer-events: none; }
+        /* Månaden man sveper bort tonas ned, den nya bredvid är helt tydlig (se setPage) */
+        #month-page > :not(.month-ghost) { opacity: var(--fade, 1); transition: opacity var(--slide, 0ms); }
         .month-ghost { position: absolute; top: 0; width: 100%; display: flow-root; }
 
         .container { width: 100%; max-width: 450px; }
@@ -1036,13 +1038,17 @@
     }
 
     // ---------- Bläddra mellan månader med svep ----------
-    const SLIDE_MS = 380;       // hur länge en glidning tar
+    const SLIDE_MS = 600;       // hur länge en glidning tar
+    const SLIDE_CURVE = 'cubic-bezier(0.35, 0.45, 0.25, 1)';   // lugn start och mjuk inbromsning
+    const FADE = 0.75;          // hur mycket månaden tonas ned när den är helt bortsvept (0 = inte alls)
     let finishSlide = null;     // avslutar en pågående glidning direkt (vid snabba tryck och svep)
 
     function setPage(x, ms) {
         const page = document.getElementById('month-page');
-        page.style.transition = ms ? `transform ${ms}ms cubic-bezier(0.25, 0.7, 0.3, 1)` : 'none';
+        page.style.transition = ms ? `transform ${ms}ms ${SLIDE_CURVE}` : 'none';
         page.style.transform = x ? `translateX(${x}px)` : '';
+        page.style.setProperty('--slide', `${ms}ms ${SLIDE_CURVE}`);
+        page.style.setProperty('--fade', 1 - FADE * Math.min(1, Math.abs(x) / pageStep()));
     }
 
     // Avståndet mellan två månader: sidans bredd plus marginalen på båda sidor
