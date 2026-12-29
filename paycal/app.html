@@ -362,7 +362,7 @@
 
         a.link-btn { text-decoration: none; }
 
-        select, input[type="date"] {
+        select, input[type="date"], input[type="text"] {
             font: inherit;
             font-size: 1rem;
             color: var(--text);
@@ -374,6 +374,7 @@
         }
 
         input[type="date"] { min-height: 40px; }
+        input[type="text"] { width: 190px; min-height: 40px; }
 
         /* Switch */
         .switch { position: relative; width: 52px; height: 32px; flex-shrink: 0; }
@@ -536,6 +537,28 @@
                 <select id="set-vac-summer-icon"></select>
             </div>
         </div>
+        <div class="group">
+            <div class="row">
+                <span class="row-label">Annan ledighet</span>
+                <label class="switch"><input type="checkbox" id="set-vac-other-on"><span class="slider"></span></label>
+            </div>
+            <div class="row" id="row-vac-other-name">
+                <span class="row-label">Namn</span>
+                <input type="text" id="set-vac-other-name" maxlength="30" placeholder="t.ex. Höstlov" aria-label="Namn på ledigheten" autocomplete="off" enterkeyhint="done">
+            </div>
+            <div class="row" id="row-vac-other-start">
+                <span class="row-label">Startdatum</span>
+                <input type="date" id="set-vac-other-start">
+            </div>
+            <div class="row" id="row-vac-other-end">
+                <span class="row-label">Slutdatum</span>
+                <input type="date" id="set-vac-other-end">
+            </div>
+            <div class="row" id="row-vac-other-icon">
+                <span class="row-label">Ikon</span>
+                <select id="set-vac-other-icon"></select>
+            </div>
+        </div>
 
         <div class="section-title">Lediga dagar</div>
         <div class="group">
@@ -631,18 +654,20 @@
         theme: 'system',         // system | dark | light
         vacations: {
             winter: { on: true, start: '', end: '', icon: '❄️' },
-            summer: { on: true, start: '', end: '', icon: '🏖️' }
+            summer: { on: true, start: '', end: '', icon: '🏖️' },
+            other:  { on: true, start: '', end: '', icon: '🧳', name: '' }
         }
     };
 
     // Semestrar som finns, och ikonerna man kan välja bland
     const VACATIONS = [
         { key: 'winter', name: 'Vintersemester', def: 'vintersemestern' },
-        { key: 'summer', name: 'Sommarsemester', def: 'sommarsemestern' }
+        { key: 'summer', name: 'Sommarsemester', def: 'sommarsemestern' },
+        { key: 'other',  name: 'Annan ledighet', def: 'ledigheten', custom: true }   // användaren skriver namnet själv
     ];
     const VACATION_ICONS = [
         ['❄️', 'Snöflinga'], ['⛷️', 'Skidåkare'], ['🎿', 'Skidor'], ['🌴', 'Palm'], ['☀️', 'Sol'],
-        ['🏖️', 'Strand'], ['🧳', 'Resväska'], ['✈️', 'Flygplan'], ['🏠', 'Hemma']
+        ['🏖️', 'Strand'], ['🧳', 'Resväska'], ['✈️', 'Flygplan'], ['🏠', 'Hemma'], ['🍂', 'Höstlöv']
     ];
 
     function loadSettings() {
@@ -848,6 +873,10 @@
         return d.getMonth() === +m[2] - 1 ? d : null;
     }
 
+    function escapeHtml(str) {
+        return str.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+    }
+
     function renderVacations() {
         const isCurrentMonth = viewYear === today.getFullYear() && viewMonth === today.getMonth();
         const cards = [];
@@ -865,22 +894,25 @@
                 const toEnd = daysUntil(end);
                 if (toEnd < 0) return;   // semestern är slut
 
+                // Eget namn visas som det är skrivet
+                const def = (v.custom && escapeHtml(String(cfg.name || '').trim())) || v.def;
+
                 let big, text, dateLine;
                 if (toStart > 0) {
                     big = toStart;
-                    text = `${unit(toStart)} till ${v.def}`;
+                    text = `${unit(toStart)} till ${def}`;
                     dateLine = end > start ? `${fullDate(start)} – ${fullDate(end)}` : fullDate(start);
                 } else if (toStart === 0) {
                     big = "Idag";
-                    text = `börjar ${v.def}! 🎉`;
+                    text = `börjar ${def}! 🎉`;
                     dateLine = end > start ? `till och med ${fullDate(end)}` : fullDate(start);
                 } else if (toEnd === 0) {
                     big = "Idag";
-                    text = `är sista dagen av ${v.def}`;
+                    text = `är sista dagen av ${def}`;
                     dateLine = fullDate(end);
                 } else {
                     big = toEnd;
-                    text = `${unit(toEnd)} kvar av ${v.def}`;
+                    text = `${unit(toEnd)} kvar av ${def}`;
                     dateLine = `till och med ${fullDate(end)}`;
                 }
                 const icon = VACATION_ICONS.some(i => i[0] === cfg.icon) ? cfg.icon : DEFAULTS.vacations[v.key].icon;
@@ -1003,7 +1035,11 @@
             document.getElementById(`${id}-end`).value = cfg.end || '';
             document.getElementById(`${id}-end`).min = cfg.start || '';
             document.getElementById(`${id}-icon`).value = cfg.icon;
-            ['start', 'end', 'icon'].forEach(f => {
+            if (v.custom) {
+                const field = document.getElementById(`${id}-name`);
+                if (field.value !== cfg.name) field.value = cfg.name || '';
+            }
+            ['start', 'end', 'icon', ...(v.custom ? ['name'] : [])].forEach(f => {
                 document.getElementById(`row-vac-${v.key}-${f}`).classList.toggle('disabled', !cfg.on);
                 document.getElementById(`${id}-${f}`).disabled = !cfg.on;
             });
@@ -1472,6 +1508,14 @@
                 settings.vacations[v.key].icon = e.target.value;
                 changed();
             });
+            if (v.custom) {
+                const field = document.getElementById(`${id}-name`);
+                field.addEventListener('input', () => {
+                    settings.vacations[v.key].name = field.value;
+                    changed();
+                });
+                field.addEventListener('keydown', e => { if (e.key === 'Enter') field.blur(); });
+            }
         });
 
         daySelect.addEventListener('change', e => {
