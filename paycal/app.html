@@ -1059,9 +1059,27 @@
         document.getElementById('row-news').style.display = current ? 'flex' : 'none';
     }
 
+    // Versionen som en service worker hör till, läst ur dess adress (sw.js?v=<version>)
+    function workerVersion(worker) {
+        return worker ? new URL(worker.scriptURL).searchParams.get('v') : null;
+    }
+
     function showUpdateBanner(worker) {
+        // Samma version som redan körs: inget nytt att visa, så byt tyst utan banner
+        const version = workerVersion(worker);
+        if (version && version === workerVersion(navigator.serviceWorker.controller)) {
+            worker.postMessage({ type: 'SKIP_WAITING' });
+            return;
+        }
         waitingWorker = worker;
         document.getElementById('update-banner').classList.add('show');
+    }
+
+    // Göm bannern när versionen den gällde inte längre väntar (redan aktiverad eller ersatt)
+    function hideUpdateBanner(worker) {
+        if (waitingWorker !== worker) return;
+        waitingWorker = null;
+        document.getElementById('update-banner').classList.remove('show');
     }
 
     // Senaste versionen enligt servern (version.json), alltid direkt från nätet
@@ -1081,6 +1099,8 @@
         const check = () => {
             if (worker.state === 'installed' && navigator.serviceWorker.controller) {
                 showUpdateBanner(worker);
+            } else if (worker.state !== 'installing' && worker.state !== 'installed') {
+                hideUpdateBanner(worker);
             }
         };
         check();
@@ -1184,7 +1204,7 @@
         }
         if (worker && worker.state === 'redundant') failed = true;
 
-        if (swReg.waiting) {
+        if (swReg.waiting && workerVersion(swReg.waiting) !== workerVersion(navigator.serviceWorker.controller)) {
             showUpdateBanner(swReg.waiting);
             status.innerText = "Ny version finns, tryck på Uppdatera";
             return;
